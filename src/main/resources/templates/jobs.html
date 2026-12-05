@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Newest jobs</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 64rem; padding: 0 1rem; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; vertical-align: top; }
+        th { font-size: 0.85rem; color: #555; }
+        .tag { font-size: 0.75rem; padding: 0 0.35rem; border: 1px solid #999; border-radius: 0.25rem; }
+        .muted { color: #777; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Newest jobs</h1>
+
+    <p th:if="${jobs.isEmpty()}">No jobs yet. The first sync runs about 10 seconds after the app starts.</p>
+
+    <table th:unless="${jobs.isEmpty()}">
+        <thead>
+        <tr>
+            <th>Title</th>
+            <th>Company</th>
+            <th>Location</th>
+            <th>First seen</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="job : ${jobs}">
+            <td><a th:href="${job.url}" th:text="${job.title}" target="_blank" rel="noopener noreferrer">Software Engineer</a></td>
+            <td th:text="${job.companyName}">Acme</td>
+            <td>
+                <span th:text="${job.location}" th:unless="${job.location == null}">San Francisco, CA</span>
+                <span class="muted" th:if="${job.location == null}">Not listed</span>
+                <span class="tag" th:if="${job.remote}">Remote</span>
+            </td>
+            <td th:text="${job.firstSeenAgo()}" th:title="${job.firstSeenAt}">5 min ago</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

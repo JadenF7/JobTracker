@@ -8,6 +8,14 @@ spring:
   flyway:
     enabled: true
 
+jobtracker:
+  ingestion:
+    enabled: true
+    interval: 15m
+    initial-delay: 10s
+    pause-between-companies: 500ms
+    deactivate-after-not-found: 24h
+
 management:
   endpoints:
     web:

@@ -1,0 +1,22 @@
+INSERT INTO companies (name, source, board_slug) VALUES
+    ('Samsara',     'GREENHOUSE', 'samsara'),
+    ('Affirm',      'GREENHOUSE', 'affirm'),
+    ('Stripe',      'GREENHOUSE', 'stripe'),
+    ('Twitch',      'GREENHOUSE', 'twitch'),
+    ('Databricks',  'GREENHOUSE', 'databricks'),
+    ('Verkada',     'GREENHOUSE', 'verkada'),
+    ('Scale AI',    'GREENHOUSE', 'scaleai'),
+    ('Pinterest',   'GREENHOUSE', 'pinterest'),
+    ('Elastic',     'GREENHOUSE', 'elastic'),
+    ('Roblox',      'GREENHOUSE', 'roblox'),
+    ('MongoDB',     'GREENHOUSE', 'mongodb'),
+    ('Cloudflare',  'GREENHOUSE', 'cloudflare'),
+    ('Anthropic',   'GREENHOUSE', 'anthropic'),
+    ('Okta',        'GREENHOUSE', 'okta'),
+    ('Coinbase',    'GREENHOUSE', 'coinbase'),
+    ('Reddit',      'GREENHOUSE', 'reddit'),
+    ('Datadog',     'GREENHOUSE', 'datadog'),
+    ('Robinhood',   'GREENHOUSE', 'robinhood'),
+    ('Airbnb',      'GREENHOUSE', 'airbnb'),
+    ('Figma',       'GREENHOUSE', 'figma')
+ON CONFLICT (source, board_slug) DO NOTHING;

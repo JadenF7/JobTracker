@@ -1,0 +1,82 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/reddit/jobs/8153017",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3528207,
+      "location": {
+        "name": "Amsterdam, Netherlands"
+      },
+      "metadata": null,
+      "id": 8153017,
+      "updated_at": "2026-12-01T19:13:24-05:00",
+      "requisition_id": "R-105817",
+      "title": "Account Executive, Mid-Market (DACH)",
+      "company_name": "Reddit",
+      "first_published": "2026-10-07T05:26:26-04:00",
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/reddit/jobs/8282760",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": true
+        }
+      ],
+      "internal_job_id": 3582596,
+      "location": {
+        "name": "Remote - United States"
+      },
+      "metadata": null,
+      "id": 8282760,
+      "updated_at": "2026-12-01T19:13:22-05:00",
+      "requisition_id": "R-105951",
+      "title": "Analytics Engineer",
+      "company_name": "Reddit",
+      "first_published": "2026-10-14T18:03:16-04:00",
+      "language": "en",
+      "application_deadline": null
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/reddit/jobs/8337323",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": true
+        }
+      ],
+      "internal_job_id": 3603815,
+      "metadata": null,
+      "id": 8337323,
+      "updated_at": "2026-11-23T18:54:11-05:00",
+      "requisition_id": "R-106012",
+      "title": "Agency Partner Manager",
+      "company_name": "Reddit",
+      "first_published": "2026-11-04T18:43:38-05:00",
+      "language": "en",
+      "application_deadline": null
+    }
+  ],
+  "meta": {
+    "total": 3
+  }
+}
