@@ -4,6 +4,7 @@ import com.jobtracker.ingestion.FetchedJob;
 import com.jobtracker.ingestion.JobSource;
 import com.jobtracker.jobs.Company;
 import com.jobtracker.jobs.Source;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -16,8 +17,8 @@ public class GreenhouseClient implements JobSource {
 
     private final RestClient restClient;
 
-    public GreenhouseClient(RestClient greenhouseRestClient) {
-        this.restClient = greenhouseRestClient;
+    public GreenhouseClient(@Qualifier("greenhouseRestClient") RestClient restClient) {
+        this.restClient = restClient;
     }
 
     @Override

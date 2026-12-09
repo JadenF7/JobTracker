@@ -1,0 +1,100 @@
+package com.jobtracker.ingestion.ashby;
+
+import com.jobtracker.ingestion.FetchedJob;
+import com.jobtracker.jobs.Company;
+import com.jobtracker.jobs.Source;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+class AshbyClientTest {
+
+    private static final String BASE_URL = "https://api.ashbyhq.com/posting-api/job-board";
+    private static final String ACME_JOBS = BASE_URL + "/acme";
+    private static final String OPENAI_JOB = "https://jobs.ashbyhq.com/openai/";
+
+    private final Company acme = new Company("Acme", Source.ASHBY, "acme");
+
+    private MockRestServiceServer server;
+    private AshbyClient client;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
+        server = MockRestServiceServer.bindTo(builder).build();
+        client = new AshbyClient(builder.build());
+    }
+
+    @Test
+    void mapsASavedRealResponse() {
+        server.expect(requestTo(ACME_JOBS))
+                .andRespond(withSuccess(new ClassPathResource("ashby/jobs.json"), MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchJobs(acme)).containsExactly(
+                new FetchedJob("c414f15f-60c4-40b5-a896-d2ad6c7f4415", "Senior Technical Program Manager - Security",
+                        "US - Remote", true, OPENAI_JOB + "c414f15f-60c4-40b5-a896-d2ad6c7f4415"),
+                new FetchedJob("fc5bbc77-a30c-4e7a-9acc-8a2e748545b4", "Data Engineer",
+                        "San Francisco", false, OPENAI_JOB + "fc5bbc77-a30c-4e7a-9acc-8a2e748545b4"),
+                new FetchedJob("3f99bfef-5b1a-48ea-aed0-2dbd57b12722", "Firmware Engineer, Robotics",
+                        "San Francisco", false, OPENAI_JOB + "3f99bfef-5b1a-48ea-aed0-2dbd57b12722"),
+                new FetchedJob("240d459b-696d-43eb-8497-fab3e56ecd9b", "Research Engineer",
+                        "San Francisco", false, OPENAI_JOB + "240d459b-696d-43eb-8497-fab3e56ecd9b"));
+        server.verify();
+    }
+
+    @Test
+    void missingWorkplaceTypeFallsBackToLocationText() {
+        var job = new AshbyResponse.Job("id-1", "Engineer", "Remote - US", "https://example.com/1", null);
+
+        assertThat(AshbyClient.toFetchedJob(job).remote()).isTrue();
+    }
+
+    @Test
+    void emptyBoardReturnsEmptyList() {
+        server.expect(requestTo(ACME_JOBS))
+                .andRespond(withSuccess("{\"apiVersion\": \"1\", \"jobs\": []}", MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchJobs(acme)).isEmpty();
+    }
+
+    @Test
+    void responseWithoutJobListThrowsInsteadOfLookingEmpty() {
+        server.expect(requestTo(ACME_JOBS)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.fetchJobs(acme)).isInstanceOf(RestClientException.class);
+    }
+
+    @Test
+    void missingBoardThrowsNotFound() {
+        server.expect(requestTo(ACME_JOBS)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThatThrownBy(() -> client.fetchJobs(acme)).isInstanceOf(HttpClientErrorException.NotFound.class);
+    }
+
+    @Test
+    void rateLimitThrows() {
+        server.expect(requestTo(ACME_JOBS)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> client.fetchJobs(acme)).isInstanceOf(HttpClientErrorException.TooManyRequests.class);
+    }
+
+    @Test
+    void serverErrorThrows() {
+        server.expect(requestTo(ACME_JOBS)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThatThrownBy(() -> client.fetchJobs(acme)).isInstanceOf(HttpServerErrorException.class);
+    }
+}
