@@ -4,10 +4,10 @@ import java.time.Duration;
 import java.time.Instant;
 
 public record JobListItem(String title, String companyName, String location, boolean remote,
-                          String url, Instant firstSeenAt) {
+                          String url, Instant postedAt) {
 
-    public String firstSeenAgo() {
-        Duration age = Duration.between(firstSeenAt, Instant.now());
+    public String postedAgo() {
+        Duration age = Duration.between(postedAt, Instant.now());
         if (age.toMinutes() < 1) {
             return "just now";
         }

@@ -14,6 +14,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -44,11 +46,14 @@ class GreenhouseClientTest {
 
         assertThat(client.fetchJobs(acme)).containsExactly(
                 new FetchedJob("8153017", "Account Executive, Mid-Market (DACH)", "Amsterdam, Netherlands",
-                        false, "https://job-boards.greenhouse.io/reddit/jobs/8153017"),
+                        false, "https://job-boards.greenhouse.io/reddit/jobs/8153017",
+                        Instant.parse("2026-10-07T09:26:26Z")),
                 new FetchedJob("8282760", "Analytics Engineer", "Remote - United States",
-                        true, "https://job-boards.greenhouse.io/reddit/jobs/8282760"),
+                        true, "https://job-boards.greenhouse.io/reddit/jobs/8282760",
+                        Instant.parse("2026-10-14T22:03:16Z")),
                 new FetchedJob("8337323", "Agency Partner Manager", null,
-                        false, "https://job-boards.greenhouse.io/reddit/jobs/8337323"));
+                        false, "https://job-boards.greenhouse.io/reddit/jobs/8337323",
+                        Instant.parse("2026-11-04T23:43:38Z")));
         server.verify();
     }
 

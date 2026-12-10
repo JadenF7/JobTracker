@@ -42,7 +42,8 @@ public class GreenhouseClient implements JobSource {
     static FetchedJob toFetchedJob(GreenhouseResponse.Job job) {
         String location = job.location() == null ? null : blankToNull(job.location().name());
         boolean remote = location != null && location.toLowerCase(Locale.ROOT).contains("remote");
-        return new FetchedJob(String.valueOf(job.id()), job.title().strip(), location, remote, job.absoluteUrl());
+        return new FetchedJob(String.valueOf(job.id()), job.title().strip(), location, remote, job.absoluteUrl(),
+                job.firstPublished());
     }
 
     private static String blankToNull(String value) {

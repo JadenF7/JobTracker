@@ -1,7 +1,11 @@
 package com.jobtracker.jobs;
 
+import com.jobtracker.labels.RoleFamily;
+import com.jobtracker.labels.Seniority;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -44,19 +48,20 @@ public class JobPosting {
     @Column(nullable = false)
     private boolean active;
 
-    protected JobPosting() {
-    }
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private RoleFamily roleFamily;
 
-    public JobPosting(Company company, String externalId, String title, String location,
-                      boolean remote, String url, Instant seenAt) {
-        this.company = company;
-        this.externalId = externalId;
-        this.title = title;
-        this.location = location;
-        this.remote = remote;
-        this.url = url;
-        this.firstSeenAt = seenAt;
-        this.active = true;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Seniority seniority;
+
+    @Column(nullable = false)
+    private int classifierVersion;
+
+    private Instant postedAt;
+
+    protected JobPosting() {
     }
 
     public Long getId() {
@@ -93,5 +98,21 @@ public class JobPosting {
 
     public boolean isActive() {
         return active;
+    }
+
+    public RoleFamily getRoleFamily() {
+        return roleFamily;
+    }
+
+    public Seniority getSeniority() {
+        return seniority;
+    }
+
+    public int getClassifierVersion() {
+        return classifierVersion;
+    }
+
+    public Instant getPostedAt() {
+        return postedAt;
     }
 }

@@ -14,6 +14,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -45,23 +47,27 @@ class LeverClientTest {
         assertThat(client.fetchJobs(acme)).containsExactly(
                 new FetchedJob("0ccbe620-a3ef-41d1-a5c4-68e56b3c91d0", "American Tech Fellowship",
                         "North America", true,
-                        "https://jobs.lever.co/palantir/0ccbe620-a3ef-41d1-a5c4-68e56b3c91d0"),
+                        "https://jobs.lever.co/palantir/0ccbe620-a3ef-41d1-a5c4-68e56b3c91d0",
+                        Instant.ofEpochMilli(1750119374985L)),
                 new FetchedJob("93b9a474-0e4e-4214-9c9a-974496478068",
                         "Artist & Label Partnerships Manager - GSA (15-month fixed-term)", "Berlin", false,
-                        "https://jobs.lever.co/spotify/93b9a474-0e4e-4214-9c9a-974496478068"),
+                        "https://jobs.lever.co/spotify/93b9a474-0e4e-4214-9c9a-974496478068",
+                        Instant.ofEpochMilli(1792602675772L)),
                 new FetchedJob("cf13d272-92ac-407d-89bf-7f20d20f7961",
                         "Account Executive - Enterprise, Spotify Technology", "New York, NY", true,
-                        "https://jobs.lever.co/spotify/cf13d272-92ac-407d-89bf-7f20d20f7961"),
+                        "https://jobs.lever.co/spotify/cf13d272-92ac-407d-89bf-7f20d20f7961",
+                        Instant.ofEpochMilli(1792767393133L)),
                 new FetchedJob("6ed76ce8-4156-4b60-b120-403538bd66cd", "Administrative Business Partner",
                         "Singapore, Singapore", false,
-                        "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd"));
+                        "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd",
+                        Instant.ofEpochMilli(1786469891368L)));
         server.verify();
     }
 
     @Test
     void unspecifiedWorkplaceTypeFallsBackToLocationText() {
         var posting = new LeverResponse.Posting("id-1", "Engineer",
-                new LeverResponse.Categories("Remote, US"), "unspecified", "https://example.com/1");
+                new LeverResponse.Categories("Remote, US"), "unspecified", "https://example.com/1", null);
 
         assertThat(LeverClient.toFetchedJob(posting).remote()).isTrue();
     }

@@ -149,7 +149,7 @@ class IngestionServiceTest {
     }
 
     private static FetchedJob job(String id) {
-        return new FetchedJob(id, "Engineer " + id, "New York, NY", false, "https://example.com/jobs/" + id);
+        return new FetchedJob(id, "Engineer " + id, "New York, NY", false, "https://example.com/jobs/" + id, null);
     }
 
     private static HttpClientErrorException notFound() {

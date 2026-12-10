@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -43,7 +44,8 @@ public class LeverClient implements JobSource {
     static FetchedJob toFetchedJob(LeverResponse.Posting posting) {
         String location = posting.categories() == null ? null : blankToNull(posting.categories().location());
         return new FetchedJob(posting.id(), posting.title().strip(), location,
-                isRemote(posting.workplaceType(), location), posting.hostedUrl());
+                isRemote(posting.workplaceType(), location), posting.hostedUrl(),
+                posting.createdAt() == null ? null : Instant.ofEpochMilli(posting.createdAt()));
     }
 
     private static boolean isRemote(String workplaceType, String location) {
