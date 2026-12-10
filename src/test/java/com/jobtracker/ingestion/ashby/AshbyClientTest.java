@@ -14,6 +14,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -45,19 +47,23 @@ class AshbyClientTest {
 
         assertThat(client.fetchJobs(acme)).containsExactly(
                 new FetchedJob("c414f15f-60c4-40b5-a896-d2ad6c7f4415", "Senior Technical Program Manager - Security",
-                        "US - Remote", true, OPENAI_JOB + "c414f15f-60c4-40b5-a896-d2ad6c7f4415"),
+                        "US - Remote", true, OPENAI_JOB + "c414f15f-60c4-40b5-a896-d2ad6c7f4415",
+                        Instant.parse("2026-06-25T17:30:54.205Z")),
                 new FetchedJob("fc5bbc77-a30c-4e7a-9acc-8a2e748545b4", "Data Engineer",
-                        "San Francisco", false, OPENAI_JOB + "fc5bbc77-a30c-4e7a-9acc-8a2e748545b4"),
+                        "San Francisco", false, OPENAI_JOB + "fc5bbc77-a30c-4e7a-9acc-8a2e748545b4",
+                        Instant.parse("2023-09-26T22:34:48.884Z")),
                 new FetchedJob("3f99bfef-5b1a-48ea-aed0-2dbd57b12722", "Firmware Engineer, Robotics",
-                        "San Francisco", false, OPENAI_JOB + "3f99bfef-5b1a-48ea-aed0-2dbd57b12722"),
+                        "San Francisco", false, OPENAI_JOB + "3f99bfef-5b1a-48ea-aed0-2dbd57b12722",
+                        Instant.parse("2026-11-12T05:32:21.658Z")),
                 new FetchedJob("240d459b-696d-43eb-8497-fab3e56ecd9b", "Research Engineer",
-                        "San Francisco", false, OPENAI_JOB + "240d459b-696d-43eb-8497-fab3e56ecd9b"));
+                        "San Francisco", false, OPENAI_JOB + "240d459b-696d-43eb-8497-fab3e56ecd9b",
+                        Instant.parse("2025-04-05T00:03:20.653Z")));
         server.verify();
     }
 
     @Test
     void missingWorkplaceTypeFallsBackToLocationText() {
-        var job = new AshbyResponse.Job("id-1", "Engineer", "Remote - US", "https://example.com/1", null);
+        var job = new AshbyResponse.Job("id-1", "Engineer", "Remote - US", "https://example.com/1", null, null);
 
         assertThat(AshbyClient.toFetchedJob(job).remote()).isTrue();
     }

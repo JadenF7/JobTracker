@@ -10,7 +10,7 @@ final class LeverResponse {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Posting(String id, @JsonProperty("text") String title, Categories categories,
-                   String workplaceType, String hostedUrl) {
+                   String workplaceType, String hostedUrl, Long createdAt) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

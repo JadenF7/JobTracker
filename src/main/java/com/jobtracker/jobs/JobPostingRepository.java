@@ -14,22 +14,30 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     @Modifying
     @Query(value = """
-            INSERT INTO job_postings (company_id, external_id, title, location, remote, url,
-                                      first_seen_at, active)
-            VALUES (:companyId, :externalId, :title, :location, :remote, :url, :seenAt, TRUE)
+            INSERT INTO job_postings (company_id, external_id, title, location, remote, url, posted_at,
+                                      role_family, seniority, classifier_version, first_seen_at, active)
+            VALUES (:companyId, :externalId, :title, :location, :remote, :url, :postedAt,
+                    :roleFamily, :seniority, :classifierVersion, :seenAt, TRUE)
             ON CONFLICT (company_id, external_id) DO UPDATE SET
-              title    = EXCLUDED.title,
-              location = EXCLUDED.location,
-              remote   = EXCLUDED.remote,
-              url      = EXCLUDED.url,
-              active   = TRUE
-            WHERE (job_postings.title, job_postings.location, job_postings.remote,
-                   job_postings.url, job_postings.active)
+              title              = EXCLUDED.title,
+              location           = EXCLUDED.location,
+              remote             = EXCLUDED.remote,
+              url                = EXCLUDED.url,
+              posted_at          = LEAST(job_postings.posted_at, EXCLUDED.posted_at),
+              role_family        = EXCLUDED.role_family,
+              seniority          = EXCLUDED.seniority,
+              classifier_version = EXCLUDED.classifier_version,
+              active             = TRUE
+            WHERE (job_postings.title, job_postings.location, job_postings.remote, job_postings.url,
+                   job_postings.posted_at, job_postings.role_family, job_postings.seniority,
+                   job_postings.classifier_version, job_postings.active)
                   IS DISTINCT FROM
-                  (EXCLUDED.title, EXCLUDED.location, EXCLUDED.remote, EXCLUDED.url, TRUE)
+                  (EXCLUDED.title, EXCLUDED.location, EXCLUDED.remote, EXCLUDED.url,
+                   LEAST(job_postings.posted_at, EXCLUDED.posted_at), EXCLUDED.role_family, EXCLUDED.seniority,
+                   EXCLUDED.classifier_version, TRUE)
             """, nativeQuery = true)
-    int upsert(Long companyId, String externalId, String title, String location,
-               boolean remote, String url, Instant seenAt);
+    int upsert(Long companyId, String externalId, String title, String location, boolean remote, String url,
+               Instant postedAt, String roleFamily, String seniority, int classifierVersion, Instant seenAt);
 
     @Modifying
     @Query(value = """
@@ -48,10 +56,10 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
-                     j.title, c.name, j.location, j.remote, j.url, j.firstSeenAt)
+                     j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt))
             from JobPosting j join j.company c
             where j.active = true
-            order by j.firstSeenAt desc, j.id desc
+            order by coalesce(j.postedAt, j.firstSeenAt) desc, j.id desc
             """)
     List<JobListItem> findNewest(Limit limit);
 }

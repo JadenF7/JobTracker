@@ -47,6 +47,19 @@ class JobControllerTest {
     }
 
     @Test
+    void showsTheBoardsPostedDateAndSortsByIt() throws Exception {
+        long acme = companies.save(new Company("Acme", Source.GREENHOUSE, "acme")).getId();
+        insertPosting(acme, "1", "Old Role Seen Today", null, false, "1 minute", true);
+        jdbc.sql("UPDATE job_postings SET posted_at = now() - interval '400 days' WHERE external_id = '1'").update();
+        insertPosting(acme, "2", "Fresh Role", null, false, "2 hours", true);
+
+        String html = page();
+
+        assertThat(html).contains("400 d ago", "2 h ago");
+        assertThat(html.indexOf("Fresh Role")).isLessThan(html.indexOf("Old Role Seen Today"));
+    }
+
+    @Test
     void explainsAnEmptyPageBeforeTheFirstSync() throws Exception {
         assertThat(page()).contains("No jobs yet");
     }
@@ -61,8 +74,8 @@ class JobControllerTest {
                                boolean remote, String age, boolean active) {
         jdbc.sql("""
                         INSERT INTO job_postings (company_id, external_id, title, location, remote, url,
-                                                  first_seen_at, active)
-                        VALUES (?, ?, ?, ?, ?, ?, now() - ?::interval, ?)""")
+                                                  first_seen_at, active, role_family, seniority, classifier_version)
+                        VALUES (?, ?, ?, ?, ?, ?, now() - ?::interval, ?, 'SOFTWARE', 'NOT_STATED', 1)""")
                 .params(companyId, externalId, title, location, remote,
                         "https://example.com/jobs/" + externalId, age, active)
                 .update();

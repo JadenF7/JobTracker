@@ -25,7 +25,7 @@
             <th>Title</th>
             <th>Company</th>
             <th>Location</th>
-            <th>First seen</th>
+            <th>Posted</th>
         </tr>
         </thead>
         <tbody>
@@ -37,7 +37,7 @@
                 <span class="muted" th:if="${job.location == null}">Not listed</span>
                 <span class="tag" th:if="${job.remote}">Remote</span>
             </td>
-            <td th:text="${job.firstSeenAgo()}" th:title="${job.firstSeenAt}">5 min ago</td>
+            <td th:text="${job.postedAgo()}" th:title="${job.postedAt}">5 min ago</td>
         </tr>
         </tbody>
     </table>

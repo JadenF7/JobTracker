@@ -42,7 +42,7 @@ public class AshbyClient implements JobSource {
     static FetchedJob toFetchedJob(AshbyResponse.Job job) {
         String location = blankToNull(job.location());
         return new FetchedJob(job.id(), job.title().strip(), location,
-                isRemote(job.workplaceType(), location), job.jobUrl());
+                isRemote(job.workplaceType(), location), job.jobUrl(), job.publishedAt());
     }
 
     private static boolean isRemote(String workplaceType, String location) {
