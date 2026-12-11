@@ -23,12 +23,14 @@ class JobController {
                 @RequestParam(name = "level", required = false) Set<Seniority> levels,
                 @RequestParam(defaultValue = "false") boolean remote,
                 @RequestParam(defaultValue = "false") boolean excludeUnstated,
+                @RequestParam(required = false) Integer postedWithin,
                 Model model) {
-        JobFilter filter = new JobFilter(roles, levels, remote, !excludeUnstated);
+        JobFilter filter = new JobFilter(roles, levels, remote, !excludeUnstated, postedWithin);
         model.addAttribute("jobs", search.search(filter));
         model.addAttribute("filter", filter);
         model.addAttribute("roleOptions", JobFilter.SHOWN_ROLES);
         model.addAttribute("levelOptions", JobFilter.STATED_LEVELS);
+        model.addAttribute("maxPostedWithin", JobFilter.MAX_POSTED_WITHIN_DAYS);
         return "jobs";
     }
 }

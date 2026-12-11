@@ -65,8 +65,9 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
               and j.roleFamily in :roles
               and j.seniority in :levels
               and (:remoteOnly = false or j.remote = true)
+              and (cast(:postedSince as Instant) is null or coalesce(j.postedAt, j.firstSeenAt) >= :postedSince)
             order by coalesce(j.postedAt, j.firstSeenAt) desc, j.id desc
             """)
     List<JobListItem> search(Collection<RoleFamily> roles, Collection<Seniority> levels, boolean remoteOnly,
-                             Limit limit);
+                             Instant postedSince, Limit limit);
 }

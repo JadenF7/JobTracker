@@ -3,12 +3,16 @@ package com.jobtracker.jobs;
 import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.Set;
 
 public record JobFilter(Set<RoleFamily> roles, Set<Seniority> levels, boolean remoteOnly,
-                        boolean includeUnstatedLevel) {
+                        boolean includeUnstatedLevel, Integer postedWithinDays) {
+
+    public static final int MAX_POSTED_WITHIN_DAYS = 365;
 
     public static final Set<RoleFamily> SHOWN_ROLES = EnumSet.complementOf(EnumSet.of(RoleFamily.OTHER));
     public static final Set<Seniority> STATED_LEVELS = EnumSet.complementOf(EnumSet.of(Seniority.NOT_STATED));
@@ -19,14 +23,19 @@ public record JobFilter(Set<RoleFamily> roles, Set<Seniority> levels, boolean re
         if (roles.contains(RoleFamily.OTHER)) {
             throw new InvalidFilterException("Role OTHER is not shown");
         }
-    }
-
-    public static JobFilter none() {
-        return new JobFilter(Set.of(), Set.of(), false, true);
+        if (postedWithinDays != null && (postedWithinDays < 1 || postedWithinDays > MAX_POSTED_WITHIN_DAYS)) {
+            throw new InvalidFilterException(
+                    "postedWithin must be between 1 and " + MAX_POSTED_WITHIN_DAYS + " days");
+        }
     }
 
     public boolean isUnfiltered() {
-        return roles.isEmpty() && levels.isEmpty() && !remoteOnly && includeUnstatedLevel;
+        return roles.isEmpty() && levels.isEmpty() && !remoteOnly && includeUnstatedLevel
+                && postedWithinDays == null;
+    }
+
+    Instant postedSince(Instant now) {
+        return postedWithinDays == null ? null : now.minus(Duration.ofDays(postedWithinDays));
     }
 
     Set<RoleFamily> rolesToShow() {
