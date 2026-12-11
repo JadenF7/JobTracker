@@ -3,6 +3,7 @@ package com.jobtracker.jobs;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -17,6 +18,7 @@ public class JobSearch {
     }
 
     public List<JobListItem> search(JobFilter filter) {
-        return postings.search(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(), PAGE_SIZE);
+        return postings.search(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(),
+                filter.postedSince(Instant.now()), PAGE_SIZE);
     }
 }

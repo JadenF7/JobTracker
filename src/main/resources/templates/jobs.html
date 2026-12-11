@@ -11,6 +11,7 @@
         th { font-size: 0.85rem; color: #555; }
         .tag { font-size: 0.75rem; padding: 0 0.35rem; border: 1px solid #999; border-radius: 0.25rem; }
         .muted { color: #777; }
+        nav { margin-bottom: 1rem; }
         form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; margin-bottom: 1.5rem; }
         fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
         fieldset label { margin-right: 0.75rem; white-space: nowrap; }
@@ -19,6 +20,9 @@
 <body>
 <main>
     <h1>Newest jobs</h1>
+    <nav>
+        <a th:href="@{/?level=ENTRY&amp;level=INTERN&amp;excludeUnstated=true&amp;postedWithin=7}">Early career, posted this week</a>
+    </nav>
 
     <form method="get" th:action="@{/}">
         <fieldset>
@@ -42,6 +46,12 @@
         <label>
             <input type="checkbox" name="remote" value="true" th:checked="${filter.remoteOnly()}">
             Remote only
+        </label>
+        <label>
+            Posted in the last
+            <input type="number" name="postedWithin" min="1" th:max="${maxPostedWithin}" placeholder="any"
+                   th:value="${filter.postedWithinDays()}" style="width: 4.5rem">
+            days
         </label>
         <button type="submit">Filter</button>
         <a th:href="@{/}" th:unless="${filter.isUnfiltered()}">Clear filters</a>

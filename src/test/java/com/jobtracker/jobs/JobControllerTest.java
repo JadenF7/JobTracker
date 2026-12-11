@@ -145,8 +145,61 @@ class JobControllerTest {
                 .contains("Clear filters", "No jobs match these filters");
     }
 
+    @Test
+    void filtersByAnyNumberOfDaysSincePosting() throws Exception {
+        insertPosting("1", "Two Days Old", null, false, "2 days", true);
+        insertPosting("2", "Ten Days Old", null, false, "10 days", true);
+        insertPosting("3", "Forty Days Old", null, false, "40 days", true);
+
+        assertThat(page("/?postedWithin=3"))
+                .contains("Two Days Old")
+                .doesNotContain("Ten Days Old", "Forty Days Old");
+        assertThat(page("/?postedWithin=14"))
+                .contains("Two Days Old", "Ten Days Old")
+                .doesNotContain("Forty Days Old");
+        assertThat(page("/?postedWithin=365")).contains("Two Days Old", "Ten Days Old", "Forty Days Old");
+    }
+
+    @Test
+    void postedWithinUsesTheBoardsDateSoOldJobsFromNewCompaniesAreNotNew() throws Exception {
+        insertPosting("1", "Old Job We Just Found", null, false, "1 hour", true);
+        postedAgo("1", "200 days");
+        insertPosting("2", "Genuinely New Job", null, false, "1 hour", true);
+        postedAgo("2", "3 days");
+
+        assertThat(page("/?postedWithin=7"))
+                .contains("Genuinely New Job")
+                .doesNotContain("Old Job We Just Found");
+        assertThat(page("/")).contains("Old Job We Just Found");
+    }
+
+    @Test
+    void emptyPostedWithinMeansAnyTime() throws Exception {
+        insertPosting("1", "Forty Days Old", null, false, "40 days", true);
+
+        assertThat(page("/?postedWithin=")).contains("Forty Days Old").doesNotContain("Clear filters");
+    }
+
+    @Test
+    void earlyCareerLinkShowsEntryAndInternJobsPostedThisWeek() throws Exception {
+        labelled("1", "New Grad Engineer", "SOFTWARE", "ENTRY", false);
+        labelled("2", "Engineering Intern", "SOFTWARE", "INTERN", false);
+        labelled("3", "Senior Engineer", "SOFTWARE", "SENIOR", false);
+        labelled("4", "Backend Engineer", "SOFTWARE", "NOT_STATED", false);
+        labelled("5", "Last Month's New Grad Role", "SOFTWARE", "ENTRY", false);
+        postedAgo("5", "30 days");
+
+        String link = "/?level=ENTRY&level=INTERN&excludeUnstated=true&postedWithin=7";
+        assertThat(page("/")).contains("href=\"" + link.replace("&", "&amp;") + "\"");
+        assertThat(page(link))
+                .contains("New Grad Engineer", "Engineering Intern", "value=\"7\"")
+                .doesNotContain("Senior Engineer", "Backend Engineer", "Last Month&#39;s New Grad Role");
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"/?role=PIRATE", "/?role=software", "/?role=OTHER", "/?level=JUNIOR", "/?remote=maybe"})
+    @ValueSource(strings = {"/?role=PIRATE", "/?role=software", "/?role=OTHER", "/?level=JUNIOR", "/?remote=maybe",
+            "/?postedWithin=0", "/?postedWithin=-3", "/?postedWithin=366", "/?postedWithin=week",
+            "/?postedWithin=1.5"})
     void unknownFilterValueIsABadRequest(String url) throws Exception {
         mvc.perform(get(url)).andExpect(status().isBadRequest());
     }
@@ -164,6 +217,12 @@ class JobControllerTest {
 
     private void labelled(String externalId, String title, String roleFamily, String seniority, boolean remote) {
         insert(externalId, title, null, remote, "1 hour", true, roleFamily, seniority);
+    }
+
+    private void postedAgo(String externalId, String age) {
+        jdbc.sql("UPDATE job_postings SET posted_at = now() - ?::interval WHERE external_id = ?")
+                .params(age, externalId)
+                .update();
     }
 
     private void insert(String externalId, String title, String location, boolean remote, String age,
