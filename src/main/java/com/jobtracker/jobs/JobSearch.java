@@ -1,0 +1,22 @@
+package com.jobtracker.jobs;
+
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class JobSearch {
+
+    private static final Limit PAGE_SIZE = Limit.of(100);
+
+    private final JobPostingRepository postings;
+
+    JobSearch(JobPostingRepository postings) {
+        this.postings = postings;
+    }
+
+    public List<JobListItem> search(JobFilter filter) {
+        return postings.search(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(), PAGE_SIZE);
+    }
+}

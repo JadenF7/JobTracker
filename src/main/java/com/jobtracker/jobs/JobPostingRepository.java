@@ -1,5 +1,7 @@
 package com.jobtracker.jobs;
 
+import com.jobtracker.labels.RoleFamily;
+import com.jobtracker.labels.Seniority;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -56,10 +58,15 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
-                     j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt))
+                     j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
+                     j.roleFamily, j.seniority)
             from JobPosting j join j.company c
             where j.active = true
+              and j.roleFamily in :roles
+              and j.seniority in :levels
+              and (:remoteOnly = false or j.remote = true)
             order by coalesce(j.postedAt, j.firstSeenAt) desc, j.id desc
             """)
-    List<JobListItem> findNewest(Limit limit);
+    List<JobListItem> search(Collection<RoleFamily> roles, Collection<Seniority> levels, boolean remoteOnly,
+                             Limit limit);
 }
