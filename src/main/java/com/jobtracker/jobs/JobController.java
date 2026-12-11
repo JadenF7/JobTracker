@@ -1,24 +1,34 @@
 package com.jobtracker.jobs;
 
-import org.springframework.data.domain.Limit;
+import com.jobtracker.labels.RoleFamily;
+import com.jobtracker.labels.Seniority;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.Set;
 
 @Controller
 class JobController {
 
-    private static final int PAGE_SIZE = 100;
+    private final JobSearch search;
 
-    private final JobPostingRepository postings;
-
-    JobController(JobPostingRepository postings) {
-        this.postings = postings;
+    JobController(JobSearch search) {
+        this.search = search;
     }
 
     @GetMapping("/")
-    String newestJobs(Model model) {
-        model.addAttribute("jobs", postings.findNewest(Limit.of(PAGE_SIZE)));
+    String jobs(@RequestParam(name = "role", required = false) Set<RoleFamily> roles,
+                @RequestParam(name = "level", required = false) Set<Seniority> levels,
+                @RequestParam(defaultValue = "false") boolean remote,
+                @RequestParam(defaultValue = "false") boolean excludeUnstated,
+                Model model) {
+        JobFilter filter = new JobFilter(roles, levels, remote, !excludeUnstated);
+        model.addAttribute("jobs", search.search(filter));
+        model.addAttribute("filter", filter);
+        model.addAttribute("roleOptions", JobFilter.SHOWN_ROLES);
+        model.addAttribute("levelOptions", JobFilter.STATED_LEVELS);
         return "jobs";
     }
 }

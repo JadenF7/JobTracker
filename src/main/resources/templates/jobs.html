@@ -11,13 +11,44 @@
         th { font-size: 0.85rem; color: #555; }
         .tag { font-size: 0.75rem; padding: 0 0.35rem; border: 1px solid #999; border-radius: 0.25rem; }
         .muted { color: #777; }
+        form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; margin-bottom: 1.5rem; }
+        fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
+        fieldset label { margin-right: 0.75rem; white-space: nowrap; }
     </style>
 </head>
 <body>
 <main>
     <h1>Newest jobs</h1>
 
-    <p th:if="${jobs.isEmpty()}">No jobs yet. The first sync runs about 10 seconds after the app starts.</p>
+    <form method="get" th:action="@{/}">
+        <fieldset>
+            <legend>Role</legend>
+            <label th:each="role : ${roleOptions}">
+                <input type="checkbox" name="role" th:value="${role.name()}" th:checked="${filter.roles().contains(role)}">
+                <span th:text="${role.label()}">Software</span>
+            </label>
+        </fieldset>
+        <fieldset>
+            <legend>Level</legend>
+            <label th:each="level : ${levelOptions}">
+                <input type="checkbox" name="level" th:value="${level.name()}" th:checked="${filter.levels().contains(level)}">
+                <span th:text="${level.label()}">Entry</span>
+            </label>
+            <label>
+                <input type="checkbox" name="excludeUnstated" value="true" th:checked="${!filter.includeUnstatedLevel()}">
+                Hide jobs with no level stated
+            </label>
+        </fieldset>
+        <label>
+            <input type="checkbox" name="remote" value="true" th:checked="${filter.remoteOnly()}">
+            Remote only
+        </label>
+        <button type="submit">Filter</button>
+        <a th:href="@{/}" th:unless="${filter.isUnfiltered()}">Clear filters</a>
+    </form>
+
+    <p th:if="${jobs.isEmpty() and filter.isUnfiltered()}">No jobs yet. The first sync runs about 10 seconds after the app starts.</p>
+    <p th:if="${jobs.isEmpty() and !filter.isUnfiltered()}">No jobs match these filters.</p>
 
     <table th:unless="${jobs.isEmpty()}">
         <thead>
@@ -25,6 +56,8 @@
             <th>Title</th>
             <th>Company</th>
             <th>Location</th>
+            <th>Role</th>
+            <th>Level</th>
             <th>Posted</th>
         </tr>
         </thead>
@@ -37,6 +70,8 @@
                 <span class="muted" th:if="${job.location == null}">Not listed</span>
                 <span class="tag" th:if="${job.remote}">Remote</span>
             </td>
+            <td th:text="${job.roleFamily.label()}">Software</td>
+            <td th:text="${job.seniority.label()}" th:classappend="${job.seniority.name() == 'NOT_STATED'} ? 'muted'">Entry</td>
             <td th:text="${job.postedAgo()}" th:title="${job.postedAt}">5 min ago</td>
         </tr>
         </tbody>

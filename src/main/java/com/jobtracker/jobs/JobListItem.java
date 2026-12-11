@@ -1,10 +1,13 @@
 package com.jobtracker.jobs;
 
+import com.jobtracker.labels.RoleFamily;
+import com.jobtracker.labels.Seniority;
+
 import java.time.Duration;
 import java.time.Instant;
 
 public record JobListItem(String title, String companyName, String location, boolean remote,
-                          String url, Instant postedAt) {
+                          String url, Instant postedAt, RoleFamily roleFamily, Seniority seniority) {
 
     public String postedAgo() {
         Duration age = Duration.between(postedAt, Instant.now());
