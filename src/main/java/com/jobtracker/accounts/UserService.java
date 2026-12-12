@@ -3,6 +3,8 @@ package com.jobtracker.accounts;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 public class UserService {
 
@@ -16,5 +18,10 @@ public class UserService {
     public AppUser recordSignIn(String googleSubject, String email, String name) {
         users.upsert(googleSubject, email, name);
         return users.findByGoogleSubject(googleSubject).orElseThrow();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Long> findIdForSubject(String googleSubject) {
+        return users.findByGoogleSubject(googleSubject).map(AppUser::getId);
     }
 }
