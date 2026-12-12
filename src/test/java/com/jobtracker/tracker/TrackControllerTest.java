@@ -61,7 +61,7 @@ class TrackControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/?level=ENTRY&remote=true"));
 
-        assertThat(applications.trackedPostingIds(ada)).containsExactly(posting);
+        assertThat(applications.trackedPostings(ada)).containsOnlyKeys(posting);
     }
 
     @Test
@@ -69,7 +69,7 @@ class TrackControllerTest {
         mvc.perform(post("/applications/track").with(asAda()).param("jobId", String.valueOf(posting)))
                 .andExpect(status().isForbidden());
 
-        assertThat(applications.trackedPostingIds(ada)).isEmpty();
+        assertThat(applications.trackedPostings(ada)).isEmpty();
     }
 
     @Test
@@ -110,10 +110,9 @@ class TrackControllerTest {
                 .contains("action=\"/applications/track\"", "name=\"jobId\" value=\"" + posting + "\"",
                         "name=\"returnTo\" value=\"/?level=ENTRY\"", "name=\"_csrf\"", ">Track</button>");
 
-        applications.track(ada, posting);
-
+        long id = applications.track(ada, posting);
         String after = page(get("/").with(asAda()));
-        assertThat(after).contains("Tracked").doesNotContain(">Track</button>");
+        assertThat(after).contains("/applications/" + id + "\">Tracked</a>").doesNotContain(">Track</button>");
     }
 
     @Test

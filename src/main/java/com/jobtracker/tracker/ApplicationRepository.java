@@ -5,8 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 interface ApplicationRepository extends JpaRepository<Application, Long> {
 
@@ -27,6 +27,21 @@ interface ApplicationRepository extends JpaRepository<Application, Long> {
     @Query("select a from Application a where a.id = :id and a.userId = :userId")
     Optional<Application> findByIdAndUserIdForUpdate(long id, long userId);
 
-    @Query("select a.jobPostingId from Application a where a.userId = :userId and a.jobPostingId is not null")
-    Set<Long> findJobPostingIdsByUserId(long userId);
+    @Query("select a.jobPostingId as jobPostingId, a.id as applicationId from Application a "
+            + "where a.userId = :userId and a.jobPostingId is not null")
+    List<TrackedPosting> findTrackedPostingsByUserId(long userId);
+
+    @Query("""
+            select new com.jobtracker.tracker.ApplicationSummary(a.id, a.company, a.title, a.status, a.appliedAt, a.createdAt)
+            from Application a
+            where a.userId = :userId
+            order by a.createdAt desc, a.id desc
+            """)
+    List<ApplicationSummary> findSummariesByUserId(long userId);
+
+    interface TrackedPosting {
+        Long getJobPostingId();
+
+        Long getApplicationId();
+    }
 }

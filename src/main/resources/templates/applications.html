@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · My applications</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <h1>My applications</h1>
+
+    <p th:if="${applications.isEmpty()}">
+        No applications yet. Press <strong>Track</strong> on a job on the <a th:href="@{/}">jobs page</a> to add one.
+    </p>
+
+    <table th:unless="${applications.isEmpty()}">
+        <thead>
+        <tr>
+            <th>Company</th>
+            <th>Title</th>
+            <th>Status</th>
+            <th>Applied</th>
+            <th>Tracked</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="app : ${applications}">
+            <td th:text="${app.company}">Acme</td>
+            <td><a th:href="@{/applications/{id}(id=${app.id})}" th:text="${app.title}">Backend Engineer</a></td>
+            <td th:text="${app.status.label()}">Applied</td>
+            <td>
+                <span th:if="${app.appliedAt != null}" th:text="${app.appliedOn()}">Dec 12, 2026</span>
+                <span class="muted" th:if="${app.appliedAt == null}">Not yet</span>
+            </td>
+            <td th:text="${app.trackedOn()}">Dec 10, 2026</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

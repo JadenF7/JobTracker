@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|JobTracker · ${details.application.title}|">JobTracker · Application</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+    <style>
+        dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; }
+        dt { color: #555; }
+        dd { margin: 0; }
+        section { margin-top: 2rem; }
+        section form { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
+        textarea { width: 100%; min-height: 8rem; font: inherit; }
+        ol { padding-left: 1.25rem; }
+        ol li { margin-bottom: 0.3rem; }
+    </style>
+</head>
+<body>
+<main th:with="app=${details.application}">
+    <header th:replace="~{fragments :: header}"></header>
+    <p><a th:href="@{/applications}">← My applications</a></p>
+    <h1 th:text="${app.title}">Backend Engineer</h1>
+
+    <dl>
+        <dt>Company</dt>
+        <dd th:text="${app.company}">Acme</dd>
+        <dt>Status</dt>
+        <dd><strong th:text="${app.status.label()}">Saved</strong></dd>
+        <dt>Applied</dt>
+        <dd>
+            <span th:if="${app.appliedAt != null}" th:text="${app.appliedOn()}">Dec 12, 2026</span>
+            <span class="muted" th:if="${app.appliedAt == null}">Not yet</span>
+        </dd>
+        <dt>Tracked</dt>
+        <dd th:text="${app.trackedOn()}">Dec 10, 2026</dd>
+        <dt>Posting</dt>
+        <dd><a th:href="${app.url}" th:text="${app.url}" target="_blank" rel="noopener noreferrer">https://example.com</a></dd>
+    </dl>
+
+    <section>
+        <h2>Change status</h2>
+        <form method="post" th:action="@{/applications/{id}/status(id=${app.id})}">
+            <label for="status">New status</label>
+            <select id="status" name="status">
+                <option th:each="status : ${details.otherStatuses()}" th:value="${status.name()}" th:text="${status.label()}">Applied</option>
+            </select>
+            <button type="submit">Update status</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>Notes</h2>
+        <form method="post" th:action="@{/applications/{id}/notes(id=${app.id})}">
+            <textarea name="notes" th:maxlength="${maxNotesLength}" th:text="${app.notes}"
+                      aria-label="Notes" placeholder="Recruiter name, referral, interview dates…"></textarea>
+            <button type="submit">Save notes</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>History</h2>
+        <ol>
+            <li th:each="change : ${details.history}">
+                <span th:if="${change.from == null}" th:text="|Tracked as ${change.to.label()}|">Tracked as Saved</span>
+                <span th:unless="${change.from == null}" th:text="|${change.from.label()} → ${change.to.label()}|">Saved → Applied</span>
+                <span class="muted" th:text="${change.occurredOn()}">Dec 12, 2026, 3:04 PM</span>
+            </li>
+        </ol>
+    </section>
+</main>
+</body>
+</html>
