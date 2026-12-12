@@ -12,6 +12,8 @@
         .tag { font-size: 0.75rem; padding: 0 0.35rem; border: 1px solid #999; border-radius: 0.25rem; }
         .muted { color: #777; }
         nav { margin-bottom: 1rem; }
+        header { display: flex; justify-content: flex-end; }
+        header form { display: block; margin: 0; }
         form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; margin-bottom: 1.5rem; }
         fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
         fieldset label { margin-right: 0.75rem; white-space: nowrap; }
@@ -19,6 +21,13 @@
 </head>
 <body>
 <main>
+    <header>
+        <form th:if="${signedInName != null}" method="post" th:action="@{/logout}">
+            Signed in as <strong th:text="${signedInName}">Ada</strong>
+            <button type="submit">Sign out</button>
+        </form>
+        <a th:if="${signedInName == null}" th:href="@{/oauth2/authorization/google}">Sign in with Google</a>
+    </header>
     <h1>Newest jobs</h1>
     <nav>
         <a th:href="@{/?level=ENTRY&amp;level=INTERN&amp;excludeUnstated=true&amp;postedWithin=7}">Early career, posted this week</a>
