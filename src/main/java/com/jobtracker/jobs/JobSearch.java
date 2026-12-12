@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class JobSearch {
@@ -20,5 +21,9 @@ public class JobSearch {
     public List<JobListItem> search(JobFilter filter) {
         return postings.search(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(),
                 filter.postedSince(Instant.now()), PAGE_SIZE);
+    }
+
+    public Optional<JobListItem> find(long id) {
+        return postings.findItem(id);
     }
 }

@@ -6,7 +6,7 @@ import com.jobtracker.labels.Seniority;
 import java.time.Duration;
 import java.time.Instant;
 
-public record JobListItem(String title, String companyName, String location, boolean remote,
+public record JobListItem(long id, String title, String companyName, String location, boolean remote,
                           String url, Instant postedAt, RoleFamily roleFamily, Seniority seniority) {
 
     public String postedAgo() {

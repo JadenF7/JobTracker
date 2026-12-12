@@ -58,7 +58,7 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
-                     j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
+                     j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
                      j.roleFamily, j.seniority)
             from JobPosting j join j.company c
             where j.active = true
@@ -70,4 +70,13 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
             """)
     List<JobListItem> search(Collection<RoleFamily> roles, Collection<Seniority> levels, boolean remoteOnly,
                              Instant postedSince, Limit limit);
+
+    @Query("""
+            select new com.jobtracker.jobs.JobListItem(
+                     j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
+                     j.roleFamily, j.seniority)
+            from JobPosting j join j.company c
+            where j.id = :id
+            """)
+    Optional<JobListItem> findItem(long id);
 }

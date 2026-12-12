@@ -17,6 +17,7 @@
         form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; margin-bottom: 1.5rem; }
         fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
         fieldset label { margin-right: 0.75rem; white-space: nowrap; }
+        td form { display: inline; margin: 0; }
     </style>
 </head>
 <body>
@@ -78,6 +79,7 @@
             <th>Role</th>
             <th>Level</th>
             <th>Posted</th>
+            <th th:if="${signedInName != null}"></th>
         </tr>
         </thead>
         <tbody>
@@ -92,6 +94,14 @@
             <td th:text="${job.roleFamily.label()}">Software</td>
             <td th:text="${job.seniority.label()}" th:classappend="${job.seniority.name() == 'NOT_STATED'} ? 'muted'">Entry</td>
             <td th:text="${job.postedAgo()}" th:title="${job.postedAt}">5 min ago</td>
+            <td th:if="${signedInName != null}">
+                <span class="muted" th:if="${trackedJobIds.contains(job.id)}">Tracked</span>
+                <form th:unless="${trackedJobIds.contains(job.id)}" method="post" th:action="@{/applications/track}">
+                    <input type="hidden" name="jobId" th:value="${job.id}">
+                    <input type="hidden" name="returnTo" th:value="${returnTo}">
+                    <button type="submit">Track</button>
+                </form>
+            </td>
         </tr>
         </tbody>
     </table>
