@@ -10,7 +10,11 @@ import java.lang.annotation.Target;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "jobtracker.ingestion.enabled=false")
+@SpringBootTest(properties = {
+        "jobtracker.ingestion.enabled=false",
+        "GOOGLE_CLIENT_ID=test-client-id",
+        "GOOGLE_CLIENT_SECRET=test-client-secret"
+})
 @Import(TestcontainersConfiguration.class)
 public @interface IntegrationTest {
 }
