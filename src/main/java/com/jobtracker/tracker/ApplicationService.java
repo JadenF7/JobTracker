@@ -7,8 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ApplicationService {
@@ -70,8 +72,21 @@ public class ApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public Set<Long> trackedPostingIds(long userId) {
-        return applications.findJobPostingIdsByUserId(userId);
+    public List<ApplicationSummary> list(long userId) {
+        return applications.findSummariesByUserId(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public ApplicationDetails details(long userId, long applicationId) {
+        ApplicationView application = get(userId, applicationId);
+        return new ApplicationDetails(application, events.findHistory(applicationId));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Long> trackedPostings(long userId) {
+        return applications.findTrackedPostingsByUserId(userId).stream()
+                .collect(Collectors.toMap(ApplicationRepository.TrackedPosting::getJobPostingId,
+                        ApplicationRepository.TrackedPosting::getApplicationId));
     }
 
     private static ApplicationNotFoundException notFound(long applicationId) {

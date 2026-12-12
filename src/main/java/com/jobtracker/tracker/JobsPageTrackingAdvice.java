@@ -8,7 +8,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-import java.util.Set;
+import java.util.Map;
 
 @ControllerAdvice(basePackageClasses = JobSearch.class)
 class JobsPageTrackingAdvice {
@@ -21,14 +21,14 @@ class JobsPageTrackingAdvice {
         this.users = users;
     }
 
-    @ModelAttribute("trackedJobIds")
-    Set<Long> trackedJobIds(@AuthenticationPrincipal OidcUser user) {
+    @ModelAttribute("trackedApplications")
+    Map<Long, Long> trackedApplications(@AuthenticationPrincipal OidcUser user) {
         if (user == null) {
-            return Set.of();
+            return Map.of();
         }
         return users.findIdForSubject(user.getSubject())
-                .map(applications::trackedPostingIds)
-                .orElse(Set.of());
+                .map(applications::trackedPostings)
+                .orElse(Map.of());
     }
 
     @ModelAttribute("returnTo")

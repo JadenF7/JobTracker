@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <style th:fragment="base-styles">
+        body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 64rem; padding: 0 1rem; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; vertical-align: top; }
+        th { font-size: 0.85rem; color: #555; }
+        .muted { color: #777; }
+        header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+        header nav a { margin-right: 1rem; }
+        header form { display: block; margin: 0; }
+    </style>
+</head>
+<body>
+<header th:fragment="header">
+    <nav>
+        <a th:href="@{/}">Jobs</a>
+        <a th:if="${signedInName != null}" th:href="@{/applications}">My applications</a>
+    </nav>
+    <form th:if="${signedInName != null}" method="post" th:action="@{/logout}">
+        Signed in as <strong th:text="${signedInName}">Ada</strong>
+        <button type="submit">Sign out</button>
+    </form>
+    <a th:if="${signedInName == null}" th:href="@{/oauth2/authorization/google}">Sign in with Google</a>
+</header>
+</body>
+</html>

@@ -4,16 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>JobTracker · Newest jobs</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
     <style>
-        body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 64rem; padding: 0 1rem; }
-        table { border-collapse: collapse; width: 100%; }
-        th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; vertical-align: top; }
-        th { font-size: 0.85rem; color: #555; }
         .tag { font-size: 0.75rem; padding: 0 0.35rem; border: 1px solid #999; border-radius: 0.25rem; }
-        .muted { color: #777; }
-        nav { margin-bottom: 1rem; }
-        header { display: flex; justify-content: flex-end; }
-        header form { display: block; margin: 0; }
+        main > nav { margin-bottom: 1rem; }
         form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; margin-bottom: 1.5rem; }
         fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
         fieldset label { margin-right: 0.75rem; white-space: nowrap; }
@@ -22,13 +16,7 @@
 </head>
 <body>
 <main>
-    <header>
-        <form th:if="${signedInName != null}" method="post" th:action="@{/logout}">
-            Signed in as <strong th:text="${signedInName}">Ada</strong>
-            <button type="submit">Sign out</button>
-        </form>
-        <a th:if="${signedInName == null}" th:href="@{/oauth2/authorization/google}">Sign in with Google</a>
-    </header>
+    <header th:replace="~{fragments :: header}"></header>
     <h1>Newest jobs</h1>
     <nav>
         <a th:href="@{/?level=ENTRY&amp;level=INTERN&amp;excludeUnstated=true&amp;postedWithin=7}">Early career, posted this week</a>
@@ -95,8 +83,9 @@
             <td th:text="${job.seniority.label()}" th:classappend="${job.seniority.name() == 'NOT_STATED'} ? 'muted'">Entry</td>
             <td th:text="${job.postedAgo()}" th:title="${job.postedAt}">5 min ago</td>
             <td th:if="${signedInName != null}">
-                <span class="muted" th:if="${trackedJobIds.contains(job.id)}">Tracked</span>
-                <form th:unless="${trackedJobIds.contains(job.id)}" method="post" th:action="@{/applications/track}">
+                <a th:if="${trackedApplications.containsKey(job.id)}"
+                   th:href="@{/applications/{id}(id=${trackedApplications.get(job.id)})}">Tracked</a>
+                <form th:unless="${trackedApplications.containsKey(job.id)}" method="post" th:action="@{/applications/track}">
                     <input type="hidden" name="jobId" th:value="${job.id}">
                     <input type="hidden" name="returnTo" th:value="${returnTo}">
                     <button type="submit">Track</button>

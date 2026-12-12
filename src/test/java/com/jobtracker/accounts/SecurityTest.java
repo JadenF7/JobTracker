@@ -58,7 +58,7 @@ class SecurityTest {
 
     @Test
     void signedInUsersGetPastTheSignInCheck() throws Exception {
-        mvc.perform(get("/applications").with(oidcLogin()))
+        mvc.perform(get("/account").with(oidcLogin()))
                 .andExpect(status().isNotFound());
     }
 
