@@ -23,6 +23,17 @@ jobtracker:
     initial-delay: 10s
     pause-between-companies: 500ms
     deactivate-after-not-found: 24h
+  alerts:
+    sender:
+      enabled: true
+      interval: 1m
+      initial-delay: 30s
+      retry-after: 10m
+      max-attempts: 3
+      pause-between-emails: 200ms
+  email:
+    resend-api-key: ${RESEND_API_KEY:}
+    from: JobTracker <onboarding@resend.dev>
 
 management:
   endpoints:
