@@ -37,6 +37,11 @@ public class AlertService {
     }
 
     @Transactional
+    public void switchToDaily(long userId, long id) {
+        owned(userId, id).switchToDaily();
+    }
+
+    @Transactional
     public void delete(long userId, long id) {
         if (subscriptions.deleteByIdAndUserId(id, userId) == 0) {
             throw new SavedSearchNotFoundException(id);

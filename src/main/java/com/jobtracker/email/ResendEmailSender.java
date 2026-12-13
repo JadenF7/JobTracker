@@ -28,13 +28,40 @@ class ResendEmailSender implements EmailSender {
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientResponseException e) {
-            if (e.getStatusCode().isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS)) {
-                throw new EmailRateLimitedException("Resend rate limit or quota reached: " + e.getResponseBodyAsString(),
-                        retryAfter(e), e);
-            }
-            throw new EmailSendException("Resend rejected the email: " + e.getMessage(), e);
+            throw translate(e);
         } catch (RestClientException e) {
             throw new EmailSendException("Resend rejected the email: " + e.getMessage(), e);
+        }
+    }
+
+    private static RuntimeException translate(RestClientResponseException e) {
+        String error = errorName(e);
+        String detail = "Resend answered " + e.getStatusCode().value() + " " + error;
+        if (e.getStatusCode().isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS)) {
+            EmailRateLimitedException.Limit limit = switch (error) {
+                case "daily_quota_exceeded" -> EmailRateLimitedException.Limit.DAILY_QUOTA;
+                case "monthly_quota_exceeded" -> EmailRateLimitedException.Limit.MONTHLY_QUOTA;
+                default -> EmailRateLimitedException.Limit.REQUEST_RATE;
+            };
+            return new EmailRateLimitedException(detail, limit, retryAfter(e), e);
+        }
+        if (e.getStatusCode().isSameCodeAs(HttpStatus.CONFLICT)) {
+            if ("invalid_idempotent_request".equals(error)) {
+                return new EmailAlreadySentException(detail, e);
+            }
+            if ("concurrent_idempotent_requests".equals(error)) {
+                return new EmailRateLimitedException(detail, EmailRateLimitedException.Limit.REQUEST_RATE, null, e);
+            }
+        }
+        return new EmailSendException("Resend rejected the email: " + detail, e);
+    }
+
+    private static String errorName(RestClientResponseException e) {
+        try {
+            ResendError body = e.getResponseBodyAs(ResendError.class);
+            return body == null || body.name() == null ? "" : body.name();
+        } catch (RuntimeException ignored) {
+            return "";
         }
     }
 
@@ -48,6 +75,9 @@ class ResendEmailSender implements EmailSender {
         } catch (NumberFormatException ignored) {
             return null;
         }
+    }
+
+    record ResendError(String name) {
     }
 
     record ResendRequest(String from, List<String> to, String subject, String html, String text) {

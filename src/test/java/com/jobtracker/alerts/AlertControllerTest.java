@@ -107,6 +107,59 @@ class AlertControllerTest {
     }
 
     @Test
+    void anInstantSearchCanBeSwitchedToDailyInOneClick() throws Exception {
+        long id = alerts.create(ada, search(RoleFamily.SOFTWARE));
+        assertThat(page(get("/alerts").with(asAda()))).contains("action=\"/alerts/" + id + "/daily\"", "Switch to daily");
+
+        mvc.perform(post("/alerts/{id}/daily", id).with(asAda()).with(csrf())).andExpect(redirectedUrl("/alerts"));
+
+        assertThat(alerts.get(ada, id).frequency()).isEqualTo(AlertFrequency.DAILY);
+        assertThat(page(get("/alerts").with(asAda()))).doesNotContain("Switch to daily");
+    }
+
+    @Test
+    void switchingToDailyLeavesAlreadyQueuedInstantAlertsAsTheyAre() throws Exception {
+        jdbc.sql("TRUNCATE job_postings, companies RESTART IDENTITY CASCADE").update();
+        long id = alerts.create(ada, search(RoleFamily.SOFTWARE));
+        long acme = jdbc.sql("INSERT INTO companies (name, source, board_slug) VALUES ('Acme', 'GREENHOUSE', 'acme') RETURNING id")
+                .query(Long.class).single();
+        long posting = jdbc.sql("""
+                        INSERT INTO job_postings (company_id, external_id, title, url, role_family, seniority, classifier_version)
+                        VALUES (?, '1', 'Engineer', 'https://example.com/1', 'SOFTWARE', 'MID', 1) RETURNING id""")
+                .param(acme).query(Long.class).single();
+        jdbc.sql("INSERT INTO notification_log (user_id, job_posting_id, send_after) VALUES (?, ?, '2026-12-01T10:00:00Z')")
+                .params(ada, posting).update();
+
+        mvc.perform(post("/alerts/{id}/daily", id).with(asAda()).with(csrf())).andExpect(redirectedUrl("/alerts"));
+
+        assertThat(jdbc.sql("SELECT delivery || '@' || to_char(send_after AT TIME ZONE 'UTC', 'HH24:MI') FROM notification_log")
+                .query(String.class).single()).isEqualTo("INSTANT@10:00");
+    }
+
+    @Test
+    void switchingSomeoneElsesSearchIsNotFound() throws Exception {
+        long graces = alerts.create(grace, search(RoleFamily.SOFTWARE));
+
+        mvc.perform(post("/alerts/{id}/daily", graces).with(asAda()).with(csrf())).andExpect(status().isNotFound());
+
+        assertThat(alerts.get(grace, graces).frequency()).isEqualTo(AlertFrequency.INSTANT);
+    }
+
+    @Test
+    void switchingWithoutACsrfTokenIsRejected() throws Exception {
+        long id = alerts.create(ada, search(RoleFamily.SOFTWARE));
+
+        mvc.perform(post("/alerts/{id}/daily", id).with(asAda())).andExpect(status().isForbidden());
+
+        assertThat(alerts.get(ada, id).frequency()).isEqualTo(AlertFrequency.INSTANT);
+    }
+
+    @Test
+    void theAlertsPageExplainsTheCapAndTheDigestTime() throws Exception {
+        assertThat(page(get("/alerts").with(asAda()))).contains("up to 10 emails a day", "one digest at 13:00 UTC");
+    }
+
+    @Test
     void someoneElsesSearchIsNotFoundForViewingEditingAndDeleting() throws Exception {
         long graces = alerts.create(grace, search(RoleFamily.SECURITY));
 

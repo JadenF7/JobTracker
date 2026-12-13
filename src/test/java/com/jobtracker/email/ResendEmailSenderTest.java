@@ -95,6 +95,50 @@ class ResendEmailSenderTest {
     }
 
     @Test
+    void theDailyQuotaIsRecognised() {
+        respond(HttpStatus.TOO_MANY_REQUESTS, "daily_quota_exceeded");
+
+        assertThat(catchThrowableOfType(EmailRateLimitedException.class, () -> sender.send(MESSAGE)).limit())
+                .isEqualTo(EmailRateLimitedException.Limit.DAILY_QUOTA);
+    }
+
+    @Test
+    void theMonthlyQuotaIsRecognised() {
+        respond(HttpStatus.TOO_MANY_REQUESTS, "monthly_quota_exceeded");
+
+        assertThat(catchThrowableOfType(EmailRateLimitedException.class, () -> sender.send(MESSAGE)).limit())
+                .isEqualTo(EmailRateLimitedException.Limit.MONTHLY_QUOTA);
+    }
+
+    @Test
+    void aReusedKeyWithADifferentBodyMeansTheEmailWasAlreadySent() {
+        respond(HttpStatus.CONFLICT, "invalid_idempotent_request");
+
+        assertThatThrownBy(() -> sender.send(MESSAGE)).isInstanceOf(EmailAlreadySentException.class);
+    }
+
+    @Test
+    void aConcurrentRequestWithTheSameKeyIsRetriedLater() {
+        respond(HttpStatus.CONFLICT, "concurrent_idempotent_requests");
+
+        assertThat(catchThrowableOfType(EmailRateLimitedException.class, () -> sender.send(MESSAGE)).limit())
+                .isEqualTo(EmailRateLimitedException.Limit.REQUEST_RATE);
+    }
+
+    @Test
+    void anyOtherConflictIsAnOrdinaryFailure() {
+        respond(HttpStatus.CONFLICT, "something_else");
+
+        assertThatThrownBy(() -> sender.send(MESSAGE)).isExactlyInstanceOf(EmailSendException.class);
+    }
+
+    private void respond(HttpStatus status, String errorName) {
+        server.expect(requestTo("https://api.resend.com/emails"))
+                .andRespond(withStatus(status).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"statusCode\": " + status.value() + ", \"name\": \"" + errorName + "\", \"message\": \"x\"}"));
+    }
+
+    @Test
     void withoutAKeyEmailsAreOnlyLogged() {
         EmailProperties noKey = new EmailProperties("", "JobTracker <onboarding@resend.dev>");
         RestClient.Builder builder = RestClient.builder();

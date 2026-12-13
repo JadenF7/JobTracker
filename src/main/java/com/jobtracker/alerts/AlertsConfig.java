@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AlertSenderProperties.class)
+@EnableConfigurationProperties({AlertSenderProperties.class, AlertMatchingProperties.class})
 class AlertsConfig {
 
     @Bean

@@ -14,7 +14,8 @@
 <main>
     <header th:replace="~{fragments :: header}"></header>
     <h1>Alerts</h1>
-    <p class="muted">Saved searches. Emails for new matching jobs start in a later update.</p>
+    <p class="muted" th:text="|Instant searches email you soon after a matching job appears, up to ${instantPerDay} emails a day. After that, and for daily searches, matches arrive in one digest at ${digestTime} UTC.|">
+        Instant searches email you soon after a matching job appears.</p>
     <p><a th:href="@{/alerts/new}">New saved search</a></p>
 
     <p th:if="${searches.isEmpty()}">
@@ -35,6 +36,10 @@
             <td th:text="${saved.search().frequency().label()}">Instant</td>
             <td>
                 <a th:href="@{/alerts/{id}/edit(id=${saved.id()})}">Edit</a>
+                <form th:if="${saved.search().frequency().name() == 'INSTANT'}" method="post"
+                      th:action="@{/alerts/{id}/daily(id=${saved.id()})}">
+                    <button type="submit">Switch to daily</button>
+                </form>
                 <form method="post" th:action="@{/alerts/{id}/delete(id=${saved.id()})}">
                     <button type="submit">Delete</button>
                 </form>

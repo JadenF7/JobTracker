@@ -6,4 +6,6 @@
 [(${job.details()})]
 [(${job.url()})]
 
+[/][# th:if="${more > 0}"]And [(${more})] more on JobTracker: [(${jobsUrl})]
+
 [/]You're getting this because you saved a search on JobTracker.

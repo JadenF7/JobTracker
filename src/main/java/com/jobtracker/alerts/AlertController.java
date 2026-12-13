@@ -19,14 +19,18 @@ import java.util.Set;
 class AlertController {
 
     private final AlertService alerts;
+    private final AlertMatchingProperties matching;
 
-    AlertController(AlertService alerts) {
+    AlertController(AlertService alerts, AlertMatchingProperties matching) {
         this.alerts = alerts;
+        this.matching = matching;
     }
 
     @GetMapping("/alerts")
     String list(SignedInUser user, Model model) {
         model.addAttribute("searches", alerts.list(user.id()));
+        model.addAttribute("instantPerDay", matching.instantEmailsPerDay());
+        model.addAttribute("digestTime", matching.digestTimeUtc());
         return "alerts";
     }
 
@@ -85,6 +89,12 @@ class AlertController {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             return form(model, form, "/alerts/" + id, e.getMessage());
         }
+    }
+
+    @PostMapping("/alerts/{id}/daily")
+    String switchToDaily(@PathVariable long id, SignedInUser user) {
+        alerts.switchToDaily(user.id(), id);
+        return "redirect:/alerts";
     }
 
     @PostMapping("/alerts/{id}/delete")
