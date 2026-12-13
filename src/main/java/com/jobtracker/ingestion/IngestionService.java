@@ -4,6 +4,7 @@ import com.jobtracker.jobs.Company;
 import com.jobtracker.jobs.CompanyRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
@@ -22,13 +23,15 @@ public class IngestionService {
     private final CompanyRepository companies;
     private final JobPostingWriter writer;
     private final IngestionProperties properties;
+    private final ApplicationEventPublisher events;
 
     IngestionService(List<JobSource> sources, CompanyRepository companies,
-                     JobPostingWriter writer, IngestionProperties properties) {
+                     JobPostingWriter writer, IngestionProperties properties, ApplicationEventPublisher events) {
         this.sources = sources;
         this.companies = companies;
         this.writer = writer;
         this.properties = properties;
+        this.events = events;
     }
 
     public void syncAll() {
@@ -54,6 +57,7 @@ public class IngestionService {
         }
         log.info("Sync run finished: {} companies synced, {} failed in {}s",
                 succeeded, failed, Duration.ofNanos(System.nanoTime() - start).toSeconds());
+        events.publishEvent(new SyncFinished(succeeded, failed));
     }
 
     boolean syncCompany(Company company, JobSource source) {
