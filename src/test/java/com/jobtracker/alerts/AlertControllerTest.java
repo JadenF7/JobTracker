@@ -1,0 +1,168 @@
+package com.jobtracker.alerts;
+
+import com.jobtracker.IntegrationTest;
+import com.jobtracker.accounts.UserService;
+import com.jobtracker.labels.RoleFamily;
+import com.jobtracker.labels.Seniority;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@IntegrationTest
+class AlertControllerTest {
+
+    @Autowired
+    private WebApplicationContext context;
+    @Autowired
+    private UserService users;
+    @Autowired
+    private AlertService alerts;
+    @Autowired
+    private JdbcClient jdbc;
+
+    private MockMvc mvc;
+    private long ada;
+    private long grace;
+
+    @BeforeEach
+    void setUp() {
+        jdbc.sql("TRUNCATE users RESTART IDENTITY CASCADE").update();
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        ada = users.recordSignIn("google-ada", "ada@example.com", "Ada").getId();
+        grace = users.recordSignIn("google-grace", "grace@example.com", "Grace").getId();
+    }
+
+    @Test
+    void creatingASearchSavesItAndListsIt() throws Exception {
+        mvc.perform(post("/alerts").with(asAda()).with(csrf())
+                        .param("role", "SOFTWARE").param("role", "AI_ML").param("level", "ENTRY")
+                        .param("keywords", " backend, , platform ").param("locations", "New York")
+                        .param("remote", "true").param("frequency", "DAILY"))
+                .andExpect(redirectedUrl("/alerts"));
+
+        assertThat(alerts.list(ada)).singleElement().extracting(SavedSearchView::search).isEqualTo(
+                new SavedSearch(Set.of(RoleFamily.SOFTWARE, RoleFamily.AI_ML), Set.of(Seniority.ENTRY), true,
+                        List.of("backend", "platform"), List.of("New York"), true, AlertFrequency.DAILY));
+        assertThat(page(get("/alerts").with(asAda())))
+                .contains("Software, AI / ML · Entry or not stated · Title has backend or platform", "Daily digest");
+    }
+
+    @Test
+    void theNewSearchFormDefaultsToInstantAndIncludesNotStated() throws Exception {
+        String html = page(get("/alerts/new").with(asAda()));
+
+        assertThat(html).contains("action=\"/alerts\"", "name=\"_csrf\"",
+                "value=\"INSTANT\" checked", "value=\"SOFTWARE\" checked")
+                .doesNotContain("name=\"excludeUnstated\" value=\"true\" checked", "value=\"OTHER\"", "value=\"NOT_STATED\"");
+    }
+
+    @Test
+    void anInvalidSearchIsShownAgainWithTheErrorAndNothingIsSaved() throws Exception {
+        String html = mvc.perform(post("/alerts").with(asAda()).with(csrf()).param("keywords", "backend"))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Pick at least one role.", "value=\"backend\"");
+        assertThat(alerts.list(ada)).isEmpty();
+    }
+
+    @Test
+    void editingChangesTheSearch() throws Exception {
+        long id = alerts.create(ada, search(RoleFamily.SOFTWARE));
+
+        assertThat(page(get("/alerts/{id}/edit", id).with(asAda())))
+                .contains("action=\"/alerts/" + id + "\"", "value=\"SOFTWARE\" checked");
+        mvc.perform(post("/alerts/{id}", id).with(asAda()).with(csrf()).param("role", "DATA").param("frequency", "DAILY"))
+                .andExpect(redirectedUrl("/alerts"));
+
+        assertThat(alerts.get(ada, id).roles()).containsExactly(RoleFamily.DATA);
+        assertThat(alerts.get(ada, id).frequency()).isEqualTo(AlertFrequency.DAILY);
+    }
+
+    @Test
+    void deletingRemovesTheSearch() throws Exception {
+        long id = alerts.create(ada, search(RoleFamily.SOFTWARE));
+
+        mvc.perform(post("/alerts/{id}/delete", id).with(asAda()).with(csrf())).andExpect(redirectedUrl("/alerts"));
+
+        assertThat(alerts.list(ada)).isEmpty();
+    }
+
+    @Test
+    void someoneElsesSearchIsNotFoundForViewingEditingAndDeleting() throws Exception {
+        long graces = alerts.create(grace, search(RoleFamily.SECURITY));
+
+        mvc.perform(get("/alerts/{id}/edit", graces).with(asAda())).andExpect(status().isNotFound());
+        mvc.perform(post("/alerts/{id}", graces).with(asAda()).with(csrf()).param("role", "DATA"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/alerts/{id}", graces).with(asAda()).with(csrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/alerts/{id}/delete", graces).with(asAda()).with(csrf())).andExpect(status().isNotFound());
+
+        assertThat(alerts.get(grace, graces)).isEqualTo(search(RoleFamily.SECURITY));
+        assertThat(page(get("/alerts").with(asAda()))).doesNotContain("Security");
+    }
+
+    @Test
+    void changesWithoutACsrfTokenAreRejected() throws Exception {
+        long id = alerts.create(ada, search(RoleFamily.SOFTWARE));
+
+        mvc.perform(post("/alerts").with(asAda()).param("role", "DATA")).andExpect(status().isForbidden());
+        mvc.perform(post("/alerts/{id}", id).with(asAda()).param("role", "DATA")).andExpect(status().isForbidden());
+        mvc.perform(post("/alerts/{id}/delete", id).with(asAda())).andExpect(status().isForbidden());
+
+        assertThat(alerts.list(ada)).extracting(SavedSearchView::search).containsExactly(search(RoleFamily.SOFTWARE));
+    }
+
+    @Test
+    void theJobsPageOffersToSaveTheCurrentFiltersAndTheFormIsPrefilled() throws Exception {
+        String jobs = page(get("/").param("role", "SOFTWARE").param("level", "ENTRY").param("excludeUnstated", "true")
+                .with(asAda()));
+        assertThat(jobs).contains("/alerts/new?role=SOFTWARE&amp;level=ENTRY&amp;excludeUnstated=true&amp;remote=false",
+                "Save this search as an alert");
+        assertThat(page(get("/"))).doesNotContain("Save this search as an alert");
+
+        String form = page(get("/alerts/new").param("role", "SOFTWARE").param("level", "ENTRY")
+                .param("excludeUnstated", "true").with(asAda()));
+        assertThat(form).contains("value=\"SOFTWARE\" checked", "value=\"ENTRY\" checked",
+                "name=\"excludeUnstated\" value=\"true\" checked").doesNotContain("value=\"DATA\" checked");
+    }
+
+    @Test
+    void savingFromAnUnfilteredJobsPageTicksEveryShownRole() throws Exception {
+        String form = page(get("/alerts/new").param("excludeUnstated", "false").param("remote", "true").with(asAda()));
+
+        assertThat(form).contains("value=\"SOFTWARE\" checked", "value=\"DATA\" checked", "value=\"SECURITY\" checked",
+                "name=\"remote\" value=\"true\" checked");
+    }
+
+    private RequestPostProcessor asAda() {
+        return oidcLogin().idToken(token -> token.subject("google-ada").claim("email", "ada@example.com"));
+    }
+
+    private String page(RequestBuilder request) throws Exception {
+        return mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private static SavedSearch search(RoleFamily role) {
+        return new SavedSearch(Set.of(role), Set.of(), true, List.of(), List.of(), false, AlertFrequency.INSTANT);
+    }
+}

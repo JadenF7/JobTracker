@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${isNew} ? 'JobTracker · New saved search' : 'JobTracker · Edit saved search'">JobTracker · Saved search</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+    <style>
+        form { display: grid; gap: 0.9rem; max-width: 40rem; }
+        fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
+        fieldset label { margin-right: 0.75rem; white-space: nowrap; }
+        input[type=text] { font: inherit; padding: 0.3rem; width: 100%; box-sizing: border-box; }
+        button { justify-self: start; }
+        .error { color: #b00020; }
+        .hint { font-size: 0.85rem; color: #777; margin: 0.2rem 0 0; }
+    </style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <p><a th:href="@{/alerts}">← Alerts</a></p>
+    <h1 th:text="${isNew} ? 'New saved search' : 'Edit saved search'">New saved search</h1>
+
+    <p class="error" th:if="${error != null}" th:text="${error}">Pick at least one role.</p>
+
+    <form method="post" th:action="@{${action}}">
+        <fieldset>
+            <legend>Role (at least one)</legend>
+            <label th:each="role : ${roleOptions}">
+                <input type="checkbox" name="role" th:value="${role.name()}" th:checked="${form.roles().contains(role)}">
+                <span th:text="${role.label()}">Software</span>
+            </label>
+        </fieldset>
+        <fieldset>
+            <legend>Level</legend>
+            <label th:each="level : ${levelOptions}">
+                <input type="checkbox" name="level" th:value="${level.name()}" th:checked="${form.levels().contains(level)}">
+                <span th:text="${level.label()}">Entry</span>
+            </label>
+            <p class="hint">Leave all unticked for any level.</p>
+            <label>
+                <input type="checkbox" name="excludeUnstated" value="true" th:checked="${form.excludeUnstated()}">
+                Skip jobs with no level stated
+            </label>
+        </fieldset>
+        <div>
+            <label for="keywords">Title keywords</label>
+            <input id="keywords" type="text" name="keywords" th:value="${form.keywords()}" placeholder="backend, platform">
+            <p class="hint" th:text="|Comma-separated, up to ${maxTerms}. A job matches if its title has any of them.|">Comma-separated.</p>
+        </div>
+        <div>
+            <label for="locations">Locations</label>
+            <input id="locations" type="text" name="locations" th:value="${form.locations()}" placeholder="New York, Seattle">
+            <p class="hint" th:text="|Comma-separated, up to ${maxTerms}. Leave empty for anywhere.|">Comma-separated.</p>
+        </div>
+        <label>
+            <input type="checkbox" name="remote" value="true" th:checked="${form.remote()}">
+            Remote only
+        </label>
+        <fieldset>
+            <legend>Emails</legend>
+            <label th:each="option : ${frequencyOptions}">
+                <input type="radio" name="frequency" th:value="${option.name()}" th:checked="${form.frequency() == option}">
+                <span th:text="${option.label()}">Instant</span>
+            </label>
+        </fieldset>
+        <button type="submit" th:text="${isNew} ? 'Save search' : 'Save changes'">Save search</button>
+    </form>
+</main>
+</body>
+</html>
