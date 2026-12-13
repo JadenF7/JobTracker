@@ -2,6 +2,7 @@ package com.jobtracker.alerts;
 
 import com.jobtracker.email.EmailMessage;
 import com.jobtracker.labels.Seniority;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -24,21 +25,30 @@ class AlertEmail {
 
     private static final DateTimeFormatter POSTED = DateTimeFormatter.ofPattern("MMM d", Locale.US).withZone(ZoneOffset.UTC);
 
-    private final SpringTemplateEngine templates = new SpringTemplateEngine();
+    static final int MAX_JOBS_PER_EMAIL = 50;
+    static final String RECENT_JOBS_PATH = "/?postedWithin=7";
 
-    AlertEmail() {
+    private final SpringTemplateEngine templates = new SpringTemplateEngine();
+    private final String jobsUrl;
+
+    AlertEmail(@Value("${jobtracker.base-url}") String baseUrl) {
+        this.jobsUrl = baseUrl.replaceAll("/+$", "") + RECENT_JOBS_PATH;
         templates.addTemplateResolver(resolver(TemplateMode.HTML, ".html", 1));
         templates.addTemplateResolver(resolver(TemplateMode.TEXT, ".txt", 2));
     }
 
     EmailMessage render(DueAlerts due) {
-        List<Item> items = due.alerts().stream().map(AlertEmail::item).toList();
-        String subject = subject(items);
+        List<Item> all = due.alerts().stream().map(AlertEmail::item).toList();
+        List<Item> shown = all.subList(0, Math.min(all.size(), MAX_JOBS_PER_EMAIL));
+        boolean digest = due.alerts().stream().anyMatch(DueAlert::digest);
+        String subject = subject(all, digest);
 
         Context context = new Context(Locale.US, Map.of(
                 "name", due.name() == null ? "" : due.name(),
-                "headline", headline(items.size()),
-                "jobs", items));
+                "headline", headline(all.size(), digest),
+                "jobs", shown,
+                "more", all.size() - shown.size(),
+                "jobsUrl", jobsUrl));
         String html = templates.process("alert.html", context);
         String text = templates.process("alert.txt", context);
 
@@ -50,16 +60,26 @@ class AlertEmail {
         return "alerts/" + due.userId() + "/" + UUID.nameUUIDFromBytes(ids.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String subject(List<Item> items) {
+    private static String subject(List<Item> items, boolean digest) {
         Item first = items.getFirst();
+        if (digest) {
+            return "Your daily digest: " + jobs(items.size()) + ", including " + first.title() + " at " + first.company();
+        }
         if (items.size() == 1) {
             return "New job: " + first.title() + " at " + first.company();
         }
         return items.size() + " new jobs, including " + first.title() + " at " + first.company();
     }
 
-    private static String headline(int count) {
+    private static String headline(int count, boolean digest) {
+        if (digest) {
+            return "Here are today's " + jobs(count) + " matching your saved searches.";
+        }
         return count == 1 ? "A new job matches your saved search." : count + " new jobs match your saved searches.";
+    }
+
+    private static String jobs(int count) {
+        return count == 1 ? "1 new job" : count + " new jobs";
     }
 
     private static Item item(DueAlert alert) {

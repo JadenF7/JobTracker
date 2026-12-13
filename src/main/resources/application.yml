@@ -24,6 +24,9 @@ jobtracker:
     pause-between-companies: 500ms
     deactivate-after-not-found: 24h
   alerts:
+    matching:
+      instant-emails-per-day: 10
+      digest-time-utc: "13:00"
     sender:
       enabled: true
       interval: 1m
@@ -31,6 +34,7 @@ jobtracker:
       retry-after: 10m
       max-attempts: 3
       pause-between-emails: 200ms
+  base-url: ${JOBTRACKER_BASE_URL:http://localhost:8080}
   email:
     resend-api-key: ${RESEND_API_KEY:}
     from: JobTracker <onboarding@resend.dev>

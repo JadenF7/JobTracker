@@ -41,7 +41,8 @@ class AlertOutbox {
 
         List<DueRow> rows = jdbc.sql("""
                         SELECT n.id, p.title, c.name AS company, p.seniority, p.location, p.remote, p.url,
-                               coalesce(p.posted_at, p.first_seen_at) AS posted_at, u.email, u.name AS user_name
+                               coalesce(p.posted_at, p.first_seen_at) AS posted_at, n.delivery, u.email,
+                               u.name AS user_name
                         FROM notification_log n
                         JOIN users u ON u.id = n.user_id
                         JOIN job_postings p ON p.id = n.job_posting_id
@@ -53,7 +54,8 @@ class AlertOutbox {
                 .query((rs, row) -> new DueRow(rs.getString("email"), rs.getString("user_name"),
                         new DueAlert(rs.getLong("id"), rs.getString("title"), rs.getString("company"),
                                 Seniority.valueOf(rs.getString("seniority")), rs.getString("location"),
-                                rs.getBoolean("remote"), rs.getString("url"), rs.getTimestamp("posted_at").toInstant())))
+                                rs.getBoolean("remote"), rs.getString("url"), rs.getTimestamp("posted_at").toInstant(),
+                                "DIGEST".equals(rs.getString("delivery")))))
                 .list();
 
         if (rows.isEmpty()) {

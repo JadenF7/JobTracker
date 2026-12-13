@@ -1,5 +1,6 @@
 package com.jobtracker.alerts;
 
+import com.jobtracker.email.EmailAlreadySentException;
 import com.jobtracker.email.EmailMessage;
 import com.jobtracker.email.EmailRateLimitedException;
 import com.jobtracker.email.EmailSender;
@@ -10,6 +11,8 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 
 @Component
 public class AlertSender {
@@ -62,10 +65,15 @@ public class AlertSender {
         EmailMessage message = emails.render(due);
         try {
             sender.send(message);
+        } catch (EmailAlreadySentException e) {
+            outbox.markSent(userId, due.notificationIds(), Instant.now(clock));
+            log.info("Resend had already sent this email to user {} ({}); marked {} alerts sent",
+                    userId, e.getMessage(), due.alerts().size());
+            return true;
         } catch (EmailRateLimitedException e) {
-            e.retryAfter().ifPresent(wait -> pausedUntil = Instant.now(clock).plus(wait));
-            log.warn("Email provider is rate limiting; stopping this run with alerts still pending{}: {}",
-                    e.retryAfter().map(wait -> " for " + wait).orElse(""), e.getMessage());
+            pausedUntil = resumeAfter(e, Instant.now(clock));
+            log.warn("Email provider limit reached ({}); alerts stay pending and sending resumes at {}",
+                    e.getMessage(), pausedUntil);
             return false;
         } catch (RuntimeException e) {
             AlertOutbox.FailedAttempt attempt = outbox.markFailedAttempt(userId, due.notificationIds(),
@@ -84,6 +92,14 @@ public class AlertSender {
         outbox.markSent(userId, due.notificationIds(), Instant.now(clock));
         log.info("Emailed {} alerts to user {}", due.alerts().size(), userId);
         return true;
+    }
+
+    private static Instant resumeAfter(EmailRateLimitedException e, Instant now) {
+        return switch (e.limit()) {
+            case DAILY_QUOTA -> LocalDate.ofInstant(now, ZoneOffset.UTC).plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+            case MONTHLY_QUOTA -> now.plus(e.retryAfter().orElse(Duration.ofHours(1)));
+            case REQUEST_RATE -> now.plus(e.retryAfter().orElse(Duration.ZERO));
+        };
     }
 
     private boolean pause() {

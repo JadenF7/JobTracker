@@ -2,6 +2,7 @@ package com.jobtracker.alerts;
 
 import com.jobtracker.IntegrationTest;
 import com.jobtracker.accounts.UserService;
+import com.jobtracker.email.EmailAlreadySentException;
 import com.jobtracker.email.EmailMessage;
 import com.jobtracker.email.EmailRateLimitedException;
 import com.jobtracker.email.EmailSendException;
@@ -11,10 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.net.URI;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,6 +32,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @IntegrationTest
 class AlertSenderTest {
@@ -187,7 +196,7 @@ class AlertSenderTest {
     void anUnexpectedErrorForOneUserDoesNotStopTheNext() {
         queue(ada, posting("Backend Engineer", "MID", null, false, 1));
         queue(grace, posting("Security Engineer", "MID", null, false, 2));
-        AlertEmail breaksForAda = new AlertEmail() {
+        AlertEmail breaksForAda = new AlertEmail("http://localhost:8080") {
             @Override
             EmailMessage render(DueAlerts due) {
                 if (due.email().equals("ada@example.com")) {
@@ -208,6 +217,65 @@ class AlertSenderTest {
     @Test
     void theSenderBeanIsNotTransactional() {
         assertThat(AopUtils.isAopProxy(context.getBean(AlertSender.class))).isFalse();
+    }
+
+    @Test
+    void aDigestRowWaitsForTheDigestTimeAndSaysItIsADigest() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1), NOW.plus(Duration.ofHours(2)));
+        jdbc.sql("UPDATE notification_log SET delivery = 'DIGEST'").update();
+
+        sender.sendDue();
+        assertThat(inbox.sent).isEmpty();
+
+        clock.advance(Duration.ofHours(2));
+        sender.sendDue();
+
+        EmailMessage email = inbox.sent.getFirst();
+        assertThat(email.subject()).isEqualTo("Your daily digest: 1 new job, including Backend Engineer at Acme");
+        assertThat(email.text()).contains("Here are today's 1 new job matching your saved searches.");
+    }
+
+    @Test
+    void aLargeEmailShowsTheNewestFiftyAndLinksToTheRest() {
+        for (int i = 1; i <= 60; i++) {
+            queue(ada, posting("Engineer " + i, "MID", null, false, i));
+        }
+
+        sender.sendDue();
+
+        EmailMessage email = inbox.sent.getFirst();
+        assertThat(email.subject()).startsWith("60 new jobs, including Engineer 1 at Acme");
+        assertThat(email.text()).contains("Engineer 50 at Acme", "And 10 more on JobTracker: http://localhost:8080/?postedWithin=7")
+                .doesNotContain("Engineer 51 at Acme");
+        assertThat(email.html()).contains("And 10 more on JobTracker", "href=\"http://localhost:8080/?postedWithin=7\"")
+                .doesNotContain("Engineer 51<");
+        assertThat(statuses()).hasSize(60).containsOnly("SENT");
+    }
+
+    @Test
+    void theMoreLinkOpensTheJobsPageSignedInOrOut() throws Exception {
+        for (int i = 1; i <= 51; i++) {
+            queue(ada, posting("Engineer " + i, "MID", null, false, i));
+        }
+        sender.sendDue();
+        String text = inbox.sent.getFirst().text();
+        String link = text.substring(text.indexOf("http://localhost:8080") + "http://localhost:8080".length(),
+                text.indexOf('\n', text.indexOf("And 1 more on JobTracker")));
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup((WebApplicationContext) context).apply(springSecurity()).build();
+
+        mvc.perform(get(URI.create(link))).andExpect(status().isOk());
+        mvc.perform(get(URI.create(link)).with(oidcLogin().idToken(token -> token.subject("google-ada"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void aSmallEmailHasNoMoreLink() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().text()).doesNotContain("more on JobTracker");
+        assertThat(inbox.sent.getFirst().html()).doesNotContain("more on JobTracker");
     }
 
     @Test
@@ -399,6 +467,50 @@ class AlertSenderTest {
     }
 
     @Test
+    void theDailyQuotaPausesSendingUntilMidnightUtc() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.rateLimitNext(EmailRateLimitedException.Limit.DAILY_QUOTA, null);
+
+        sender.sendDue();
+        clock.advance(Duration.ofHours(8).plusMinutes(59));
+        sender.sendDue();
+        assertThat(inbox.attempts).isEqualTo(1);
+
+        clock.advance(Duration.ofMinutes(1));
+        sender.sendDue();
+        assertThat(inbox.sent).hasSize(1);
+        assertThat(jdbc.sql("SELECT attempts FROM notification_log").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void theMonthlyQuotaPausesSendingForAnHour() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.rateLimitNext(EmailRateLimitedException.Limit.MONTHLY_QUOTA, null);
+
+        sender.sendDue();
+        clock.advance(Duration.ofMinutes(59));
+        sender.sendDue();
+        assertThat(inbox.attempts).isEqualTo(1);
+
+        clock.advance(Duration.ofMinutes(1));
+        sender.sendDue();
+        assertThat(inbox.sent).hasSize(1);
+    }
+
+    @Test
+    void anEmailResendAlreadySentIsMarkedSentNotFailed() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.answerAlreadySentNext();
+
+        sender.sendDue();
+        sender.sendDue();
+
+        assertThat(inbox.attempts).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).single())
+                .isEqualTo("SENT:0");
+    }
+
+    @Test
     void sendsArePacedSoABurstStaysUnderTheProvidersLimit() {
         queue(ada, posting("Backend Engineer", "MID", null, false, 1));
         queue(grace, posting("Security Engineer", "MID", null, false, 2));
@@ -500,11 +612,22 @@ class AlertSenderTest {
         int failuresLeft;
         boolean sentInsideTransaction;
         boolean rateLimited;
+        EmailRateLimitedException.Limit limit;
         Duration retryAfter;
+        boolean alreadySent;
 
         void rateLimitNext(Duration retryAfter) {
+            rateLimitNext(EmailRateLimitedException.Limit.REQUEST_RATE, retryAfter);
+        }
+
+        void rateLimitNext(EmailRateLimitedException.Limit limit, Duration retryAfter) {
             this.rateLimited = true;
+            this.limit = limit;
             this.retryAfter = retryAfter;
+        }
+
+        void answerAlreadySentNext() {
+            alreadySent = true;
         }
 
         void failNext(int count) {
@@ -517,9 +640,13 @@ class AlertSenderTest {
             sendTimes.add(System.nanoTime());
             keys.add(message.idempotencyKey());
             sentInsideTransaction |= TransactionSynchronizationManager.isActualTransactionActive();
+            if (alreadySent) {
+                alreadySent = false;
+                throw new EmailAlreadySentException("409 invalid_idempotent_request", null);
+            }
             if (rateLimited) {
                 rateLimited = false;
-                throw new EmailRateLimitedException("429", retryAfter, null);
+                throw new EmailRateLimitedException("429", limit, retryAfter, null);
             }
             if (failuresLeft > 0) {
                 failuresLeft--;

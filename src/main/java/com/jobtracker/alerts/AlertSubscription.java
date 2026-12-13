@@ -67,6 +67,10 @@ class AlertSubscription {
         apply(search);
     }
 
+    void switchToDaily() {
+        frequency = AlertFrequency.DAILY;
+    }
+
     void apply(SavedSearch search) {
         roleFamilies = names(search.roles());
         seniorities = names(search.levels());
