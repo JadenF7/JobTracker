@@ -16,6 +16,7 @@ import org.springframework.web.client.HttpServerErrorException;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,13 +37,24 @@ class IngestionServiceTest {
     private ApplicationContext context;
 
     private final FakeJobSource board = new FakeJobSource();
+    private final List<Object> events = new ArrayList<>();
     private IngestionService service;
 
     @BeforeEach
     void setUp() {
         jdbc.sql("TRUNCATE job_postings, companies RESTART IDENTITY CASCADE").update();
         service = new IngestionService(List.of(board), companies, writer,
-                new IngestionProperties(Duration.ZERO, Duration.ofHours(24)));
+                new IngestionProperties(Duration.ZERO, Duration.ofHours(24)), events::add);
+    }
+
+    @Test
+    void aFinishedSyncAnnouncesItself() {
+        company("Acme", "acme");
+        board.lists("acme", job("1"));
+
+        service.syncAll();
+
+        assertThat(events).containsExactly(new SyncFinished(1, 0));
     }
 
     @Test
