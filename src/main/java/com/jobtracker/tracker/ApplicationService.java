@@ -8,6 +8,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -16,6 +17,8 @@ import java.util.stream.Collectors;
 public class ApplicationService {
 
     static final int MAX_NOTES_LENGTH = 10_000;
+    public static final int MAX_TEXT_LENGTH = 300;
+    public static final int MAX_URL_LENGTH = 2048;
 
     private final ApplicationRepository applications;
     private final ApplicationEventRepository events;
@@ -37,6 +40,23 @@ public class ApplicationService {
             return created.get();
         }
         return applications.findIdByUserIdAndJobPostingId(userId, jobPostingId).orElseThrow();
+    }
+
+    @Transactional
+    public long createFromLink(long userId, String url, String company, String title) {
+        String link = required(url, "link", MAX_URL_LENGTH);
+        String lower = link.toLowerCase(Locale.ROOT);
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+            throw new InvalidApplicationChangeException("The link must start with http:// or https://");
+        }
+        String companyName = required(company, "company", MAX_TEXT_LENGTH);
+        String jobTitle = required(title, "job title", MAX_TEXT_LENGTH);
+        Optional<Long> created = applications.insertFromLink(userId, link, companyName, jobTitle);
+        if (created.isPresent()) {
+            events.save(new ApplicationEvent(created.get(), null, ApplicationStatus.SAVED));
+            return created.get();
+        }
+        return applications.findUnlinkedIdByUserIdAndUrl(userId, link).orElseThrow();
     }
 
     @Transactional(readOnly = true)
@@ -87,6 +107,17 @@ public class ApplicationService {
         return applications.findTrackedPostingsByUserId(userId).stream()
                 .collect(Collectors.toMap(ApplicationRepository.TrackedPosting::getJobPostingId,
                         ApplicationRepository.TrackedPosting::getApplicationId));
+    }
+
+    private static String required(String value, String field, int maxLength) {
+        if (!StringUtils.hasText(value)) {
+            throw new InvalidApplicationChangeException("Enter the " + field);
+        }
+        String stripped = value.strip();
+        if (stripped.length() > maxLength) {
+            throw new InvalidApplicationChangeException("The " + field + " can be at most " + maxLength + " characters");
+        }
+        return stripped;
     }
 
     private static ApplicationNotFoundException notFound(long applicationId) {

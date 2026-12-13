@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Add a job by link</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+    <style>
+        form { display: grid; gap: 0.5rem; max-width: 40rem; margin-bottom: 1.5rem; }
+        input[type=text] { font: inherit; padding: 0.3rem; }
+        button { justify-self: start; }
+        .error { color: #b00020; }
+        .draft { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.75rem 1rem; max-width: 40rem; }
+        .link { word-break: break-all; }
+    </style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <p><a th:href="@{/applications}">← My applications</a></p>
+    <h1>Add a job by link</h1>
+
+    <form method="post" th:action="@{/applications/new}">
+        <label for="url">Job link</label>
+        <input id="url" type="text" inputmode="url" name="url" th:value="${pasted}" th:maxlength="${maxUrlLength}"
+               required autofocus placeholder="https://jobs.lever.co/acme/…">
+        <button type="submit">Look up</button>
+    </form>
+
+    <p class="error" th:if="${error != null}" th:text="${error}">That doesn't look like a web link.</p>
+
+    <section class="draft" th:if="${draft != null}">
+        <p th:text="${draft.origin().message()}">Filled in from the company's job board.</p>
+
+        <div th:if="${draft.alreadyStored()}">
+            <p><strong th:text="${draft.title()}">Backend Engineer</strong> at <span th:text="${draft.company()}">Acme</span></p>
+            <form method="post" th:action="@{/applications/track}">
+                <input type="hidden" name="jobId" th:value="${draft.jobPostingId()}">
+                <input type="hidden" name="returnTo" value="/applications">
+                <button type="submit">Track this job</button>
+            </form>
+        </div>
+
+        <form th:unless="${draft.alreadyStored()}" method="post" th:action="@{/applications}">
+            <input type="hidden" name="url" th:value="${draft.url()}">
+            <p class="link muted" th:text="${draft.url()}">https://example.com/jobs/1</p>
+            <label for="company">Company</label>
+            <input id="company" type="text" name="company" th:value="${draft.company()}" th:maxlength="${maxTextLength}" required>
+            <label for="title">Job title</label>
+            <input id="title" type="text" name="title" th:value="${draft.title()}" th:maxlength="${maxTextLength}" required>
+            <button type="submit">Save application</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

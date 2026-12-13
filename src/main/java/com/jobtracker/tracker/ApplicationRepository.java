@@ -12,11 +12,22 @@ interface ApplicationRepository extends JpaRepository<Application, Long> {
 
     @Query(value = """
             INSERT INTO applications (user_id, job_posting_id, url, company, title, status)
-            VALUES (:userId, :jobPostingId, :url, :company, :title, 'SAVED')
+            VALUES (:userId, :jobPostingId, :url, left(:company, 300), left(:title, 300), 'SAVED')
             ON CONFLICT (user_id, job_posting_id) DO NOTHING
             RETURNING id
             """, nativeQuery = true)
     Optional<Long> insertFromPosting(long userId, long jobPostingId, String url, String company, String title);
+
+    @Query(value = """
+            INSERT INTO applications (user_id, url, company, title, status)
+            VALUES (:userId, :url, :company, :title, 'SAVED')
+            ON CONFLICT (user_id, url) WHERE job_posting_id IS NULL DO NOTHING
+            RETURNING id
+            """, nativeQuery = true)
+    Optional<Long> insertFromLink(long userId, String url, String company, String title);
+
+    @Query("select a.id from Application a where a.userId = :userId and a.url = :url and a.jobPostingId is null")
+    Optional<Long> findUnlinkedIdByUserIdAndUrl(long userId, String url);
 
     @Query("select a.id from Application a where a.userId = :userId and a.jobPostingId = :jobPostingId")
     Optional<Long> findIdByUserIdAndJobPostingId(long userId, long jobPostingId);
