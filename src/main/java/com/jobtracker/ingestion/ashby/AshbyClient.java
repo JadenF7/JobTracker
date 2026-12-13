@@ -7,9 +7,11 @@ import com.jobtracker.jobs.Source;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 
 @Component
@@ -37,6 +39,17 @@ public class AshbyClient implements JobSource {
             throw new RestClientException("Ashby returned no job list for " + company.getBoardSlug());
         }
         return response.jobs().stream().map(AshbyClient::toFetchedJob).toList();
+    }
+
+    @Override
+    public Optional<FetchedJob> fetchJob(String boardSlug, String externalId) {
+        try {
+            return fetchJobs(new Company(boardSlug, Source.ASHBY, boardSlug)).stream()
+                    .filter(job -> job.externalId().equalsIgnoreCase(externalId))
+                    .findFirst();
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
     }
 
     static FetchedJob toFetchedJob(AshbyResponse.Job job) {

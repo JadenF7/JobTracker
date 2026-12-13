@@ -7,11 +7,13 @@ import com.jobtracker.jobs.Source;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 
 @Component
@@ -39,6 +41,19 @@ public class LeverClient implements JobSource {
             throw new RestClientException("Lever returned no posting list for " + company.getBoardSlug());
         }
         return Arrays.stream(postings).map(LeverClient::toFetchedJob).toList();
+    }
+
+    @Override
+    public Optional<FetchedJob> fetchJob(String boardSlug, String externalId) {
+        try {
+            LeverResponse.Posting posting = restClient.get()
+                    .uri("/{site}/{id}", boardSlug, externalId)
+                    .retrieve()
+                    .body(LeverResponse.Posting.class);
+            return Optional.ofNullable(posting).map(LeverClient::toFetchedJob);
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
     }
 
     static FetchedJob toFetchedJob(LeverResponse.Posting posting) {

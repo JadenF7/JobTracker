@@ -92,4 +92,22 @@ class GreenhouseClientTest {
 
         assertThatThrownBy(() -> client.fetchJobs(acme)).isInstanceOf(HttpServerErrorException.class);
     }
+
+    @Test
+    void fetchesOneJobFromASavedRealResponse() {
+        server.expect(requestTo(BASE_URL + "/coinbase/jobs/8477646"))
+                .andRespond(withSuccess(new ClassPathResource("greenhouse/job.json"), MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchJob("coinbase", "8477646")).contains(
+                new FetchedJob("8477646", "Senior Technical Program Manager, Onboarding, Growth & Yield",
+                        "Remote - USA", true, "https://www.coinbase.com/careers/positions/8477646?gh_jid=8477646",
+                        Instant.parse("2026-12-12T18:22:10Z")));
+    }
+
+    @Test
+    void aJobThatNoLongerExistsIsEmpty() {
+        server.expect(requestTo(BASE_URL + "/coinbase/jobs/1")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThat(client.fetchJob("coinbase", "1")).isEmpty();
+    }
 }

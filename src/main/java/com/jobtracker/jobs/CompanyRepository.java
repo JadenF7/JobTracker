@@ -7,10 +7,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     List<Company> findBySourceAndActiveTrueOrderByNameAsc(Source source);
+
+    Optional<Company> findFirstBySourceAndBoardSlugIgnoreCase(Source source, String boardSlug);
 
     @Transactional
     @Modifying

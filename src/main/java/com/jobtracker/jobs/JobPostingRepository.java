@@ -79,4 +79,33 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
             where j.id = :id
             """)
     Optional<JobListItem> findItem(long id);
+
+    @Query("""
+            select new com.jobtracker.jobs.JobListItem(
+                     j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
+                     j.roleFamily, j.seniority)
+            from JobPosting j join j.company c
+            where j.url = :url
+            order by j.active desc, j.id desc
+            """)
+    List<JobListItem> findItemsByUrl(String url, Limit limit);
+
+    @Query("""
+            select new com.jobtracker.jobs.JobListItem(
+                     j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
+                     j.roleFamily, j.seniority)
+            from JobPosting j join j.company c
+            where c.source = :source and lower(c.boardSlug) = lower(:boardSlug) and lower(j.externalId) = lower(:externalId)
+            """)
+    Optional<JobListItem> findItemOnBoard(Source source, String boardSlug, String externalId);
+
+    @Query("""
+            select new com.jobtracker.jobs.JobListItem(
+                     j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
+                     j.roleFamily, j.seniority)
+            from JobPosting j join j.company c
+            where c.source = :source and j.externalId = :externalId
+            order by j.active desc, j.id desc
+            """)
+    List<JobListItem> findItemsBySourceAndExternalId(Source source, String externalId, Limit limit);
 }

@@ -10,9 +10,10 @@
 <main>
     <header th:replace="~{fragments :: header}"></header>
     <h1>My applications</h1>
+    <p><a th:href="@{/applications/new}">Add a job by link</a></p>
 
     <p th:if="${applications.isEmpty()}">
-        No applications yet. Press <strong>Track</strong> on a job on the <a th:href="@{/}">jobs page</a> to add one.
+        No applications yet. Press <strong>Track</strong> on a job on the <a th:href="@{/}">jobs page</a>, or add one by link.
     </p>
 
     <table th:unless="${applications.isEmpty()}">

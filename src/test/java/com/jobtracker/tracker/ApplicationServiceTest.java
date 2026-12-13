@@ -185,6 +185,60 @@ class ApplicationServiceTest {
         assertThat(count("application_events")).isZero();
     }
 
+    @Test
+    void savingFromALinkCreatesAnUnlinkedApplicationAndStartsTheHistory() {
+        long id = service.createFromLink(ada, " https://careers.acme.com/jobs/42 ", " Acme ", " Platform Engineer ");
+
+        ApplicationView application = service.get(ada, id);
+        assertThat(application.jobPostingId()).isNull();
+        assertThat(application.url()).isEqualTo("https://careers.acme.com/jobs/42");
+        assertThat(application.company()).isEqualTo("Acme");
+        assertThat(application.title()).isEqualTo("Platform Engineer");
+        assertThat(history(id)).containsExactly("null -> SAVED");
+    }
+
+    @Test
+    void savingTheSameLinkTwiceKeepsOneApplication() {
+        long first = service.createFromLink(ada, "https://careers.acme.com/jobs/42", "Acme", "Platform Engineer");
+        long second = service.createFromLink(ada, "https://careers.acme.com/jobs/42", "Acme", "Edited title");
+
+        assertThat(second).isEqualTo(first);
+        assertThat(count("applications")).isEqualTo(1);
+        assertThat(history(first)).hasSize(1);
+        assertThat(service.createFromLink(bob, "https://careers.acme.com/jobs/42", "Acme", "Platform Engineer"))
+                .isNotEqualTo(first);
+    }
+
+    @Test
+    void aLinkedApplicationAndAnUnlinkedOneForTheSameLinkCanCoexist() {
+        long tracked = service.track(ada, posting);
+
+        long pasted = service.createFromLink(ada, "https://example.com/jobs/1", "Acme", "Backend Engineer");
+
+        assertThat(pasted).isNotEqualTo(tracked);
+    }
+
+    @Test
+    void savingFromALinkNeedsAWebLinkACompanyAndATitle() {
+        assertThatThrownBy(() -> service.createFromLink(ada, "javascript:alert(1)", "Acme", "Engineer"))
+                .isInstanceOf(InvalidApplicationChangeException.class);
+        assertThatThrownBy(() -> service.createFromLink(ada, "https://acme.com/1", " ", "Engineer"))
+                .isInstanceOf(InvalidApplicationChangeException.class);
+        assertThatThrownBy(() -> service.createFromLink(ada, "https://acme.com/1", "Acme", null))
+                .isInstanceOf(InvalidApplicationChangeException.class);
+        assertThatThrownBy(() -> service.createFromLink(ada, "https://acme.com/1", "Acme",
+                "x".repeat(ApplicationService.MAX_TEXT_LENGTH + 1)))
+                .isInstanceOf(InvalidApplicationChangeException.class);
+        assertThat(count("applications")).isZero();
+    }
+
+    @Test
+    void trackingCapsAVeryLongPostingTitle() {
+        jdbc.sql("UPDATE job_postings SET title = ? WHERE id = ?").params("x".repeat(400), posting).update();
+
+        assertThat(service.get(ada, service.track(ada, posting)).title()).hasSize(ApplicationService.MAX_TEXT_LENGTH);
+    }
+
     private List<String> history(long applicationId) {
         return events.findByApplicationIdOrderByIdAsc(applicationId).stream()
                 .map(event -> event.getFromStatus() + " -> " + event.getToStatus())
