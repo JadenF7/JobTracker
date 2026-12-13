@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Account</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+    <style>
+        dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; }
+        dt { color: #555; }
+        dd { margin: 0; }
+        section { margin-top: 2rem; }
+    </style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <h1>Account</h1>
+
+    <dl>
+        <dt>Name</dt>
+        <dd th:text="${account.name ?: '—'}">Ada Lovelace</dd>
+        <dt>Email</dt>
+        <dd th:text="${account.email}">ada@example.com</dd>
+        <dt>Member since</dt>
+        <dd th:text="${memberSince}">Dec 12, 2026</dd>
+    </dl>
+
+    <section>
+        <h2>Delete my account</h2>
+        <p>Deletes your account and every application you've tracked, including status history and notes.</p>
+        <p><a th:href="@{/account/delete}">Delete my account…</a></p>
+    </section>
+</main>
+</body>
+</html>

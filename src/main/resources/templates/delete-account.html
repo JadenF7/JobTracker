@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Delete my account</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+    <style>
+        form { display: flex; flex-direction: column; gap: 0.5rem; max-width: 24rem; }
+        .error { color: #b00020; }
+    </style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <p><a th:href="@{/account}">← Account</a></p>
+    <h1>Delete my account</h1>
+
+    <p>This permanently deletes:</p>
+    <ul>
+        <li>your JobTracker account</li>
+        <li>every application you've tracked, with its status history and notes</li>
+    </ul>
+    <p>It can't be undone. Your Google account isn't affected, and signing in again later starts a new, empty account.</p>
+
+    <form method="post" th:action="@{/account/delete}">
+        <label for="confirmEmail">Type <strong th:text="${account.email}">ada@example.com</strong> to confirm</label>
+        <input id="confirmEmail" type="email" name="confirmEmail" autocomplete="off" required>
+        <p class="error" th:if="${emailMismatch}">That doesn't match your email. Nothing was deleted.</p>
+        <button type="submit">Delete my account</button>
+    </form>
+</main>
+</body>
+</html>

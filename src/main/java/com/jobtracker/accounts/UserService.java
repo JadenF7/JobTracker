@@ -24,4 +24,14 @@ public class UserService {
     public Optional<Long> findIdForSubject(String googleSubject) {
         return users.findByGoogleSubject(googleSubject).map(AppUser::getId);
     }
+
+    @Transactional(readOnly = true)
+    public AppUser find(long userId) {
+        return users.findById(userId).orElseThrow(AccountMissingException::new);
+    }
+
+    @Transactional
+    public boolean delete(long userId) {
+        return users.deleteAccount(userId) == 1;
+    }
 }
