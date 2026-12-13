@@ -1,0 +1,9 @@
+[# th:if="${name.isEmpty()}"]Hi,[/][# th:unless="${name.isEmpty()}"]Hi [(${name})],[/]
+
+[(${headline})]
+
+[# th:each="job : ${jobs}"][(${job.title()})] at [(${job.company()})]
+[(${job.details()})]
+[(${job.url()})]
+
+[/]You're getting this because you saved a search on JobTracker.

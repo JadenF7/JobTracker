@@ -12,6 +12,8 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {
         "jobtracker.ingestion.enabled=false",
+        "jobtracker.alerts.sender.enabled=false",
+        "RESEND_API_KEY=",
         "GOOGLE_CLIENT_ID=test-client-id",
         "GOOGLE_CLIENT_SECRET=test-client-secret"
 })

@@ -1,0 +1,559 @@
+package com.jobtracker.alerts;
+
+import com.jobtracker.IntegrationTest;
+import com.jobtracker.accounts.UserService;
+import com.jobtracker.email.EmailMessage;
+import com.jobtracker.email.EmailRateLimitedException;
+import com.jobtracker.email.EmailSendException;
+import com.jobtracker.email.EmailSender;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@IntegrationTest
+class AlertSenderTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-01T15:00:00Z");
+    private static final AlertSenderProperties PROPERTIES =
+            new AlertSenderProperties(Duration.ofMinutes(10), 3, Duration.ZERO);
+
+    @Autowired
+    private AlertOutbox outbox;
+    @Autowired
+    private AlertEmail emails;
+    @Autowired
+    private UserService users;
+    @Autowired
+    private JdbcClient jdbc;
+    @Autowired
+    private ApplicationContext context;
+
+    private final FakeEmailSender inbox = new FakeEmailSender();
+    private final MutableClock clock = new MutableClock(NOW);
+    private AlertSender sender;
+    private long ada;
+    private long grace;
+    private long acme;
+    private int nextExternalId;
+
+    @BeforeEach
+    void setUp() {
+        jdbc.sql("TRUNCATE users, job_postings, companies RESTART IDENTITY CASCADE").update();
+        ada = users.recordSignIn("google-ada", "ada@example.com", "Ada").getId();
+        grace = users.recordSignIn("google-grace", "grace@example.com", "Grace").getId();
+        acme = jdbc.sql("INSERT INTO companies (name, source, board_slug) VALUES ('Acme', 'GREENHOUSE', 'acme') RETURNING id")
+                .query(Long.class).single();
+        sender = new AlertSender(outbox, emails, inbox, PROPERTIES, clock);
+    }
+
+    @Test
+    void oneUserWithThreeDueRowsGetsOneEmailNewestFirst() {
+        queue(ada, posting("Backend Engineer", "ENTRY", "New York, NY", false, 3));
+        queue(ada, posting("Platform Engineer", "MID", null, true, 1));
+        queue(ada, posting("Data Engineer", "NOT_STATED", "Austin, TX", false, 2));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent).hasSize(1);
+        EmailMessage email = inbox.sent.getFirst();
+        assertThat(email.to()).isEqualTo("ada@example.com");
+        assertThat(email.subject()).isEqualTo("3 new jobs, including Platform Engineer at Acme");
+        assertThat(email.text()).containsSubsequence("Platform Engineer", "Data Engineer", "Backend Engineer");
+        assertThat(email.html()).containsSubsequence("Platform Engineer", "Data Engineer", "Backend Engineer");
+        assertThat(statuses()).containsOnly("SENT");
+        assertThat(jdbc.sql("SELECT count(*) FROM notification_log WHERE sent_at = ?").param(Timestamp.from(NOW))
+                .query(Long.class).single()).isEqualTo(3);
+    }
+
+    @Test
+    void theEmailShowsCompanyTitleLevelLocationAndLink() {
+        queue(ada, posting("Backend Engineer", "ENTRY", "New York, NY", true, 1));
+
+        sender.sendDue();
+
+        EmailMessage email = inbox.sent.getFirst();
+        assertThat(email.subject()).isEqualTo("New job: Backend Engineer at Acme");
+        assertThat(email.text()).contains("Hi Ada,", "Backend Engineer at Acme",
+                "Entry · New York, NY · Remote · Posted Dec 1", "https://example.com/jobs/1");
+        assertThat(email.html()).contains("Hi Ada,", "href=\"https://example.com/jobs/1\"", "Acme",
+                "Entry · New York, NY · Remote · Posted Dec 1");
+    }
+
+    @Test
+    void remoteIsNotRepeatedWhenTheLocationAlreadySaysSo() {
+        queue(ada, posting("Backend Engineer", "MID", "Remote - US", true, 1));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().text()).contains("Mid · Remote - US · Posted Dec 1").doesNotContain("· Remote ·");
+    }
+
+    @Test
+    void thePlainTextHasNoDoubleBlankLines() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(ada, posting("Platform Engineer", "MID", null, false, 2));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().text()).doesNotContain("\n\n\n").contains("jobs/1\n\nPlatform Engineer");
+    }
+
+    @Test
+    void notStatedLevelsAreLeftOutOfTheDetails() {
+        queue(ada, posting("Engineer", "NOT_STATED", null, false, 1));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().text()).contains("\nPosted Dec 1\n").doesNotContain("Not stated");
+    }
+
+    @Test
+    void titlesAreEscapedInTheHtml() {
+        queue(ada, posting("<script>alert(1)</script> Engineer", "MID", null, false, 1));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().html()).doesNotContain("<script>").contains("&lt;script&gt;");
+    }
+
+    @Test
+    void eachUserGetsTheirOwnEmailWithOnlyTheirJobs() {
+        long shared = posting("Backend Engineer", "MID", null, false, 1);
+        queue(ada, shared);
+        queue(grace, shared);
+        queue(grace, posting("Security Engineer", "MID", null, false, 2));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent).extracting(EmailMessage::to).containsExactlyInAnyOrder("ada@example.com", "grace@example.com");
+        EmailMessage toAda = inbox.sent.stream().filter(e -> e.to().equals("ada@example.com")).findFirst().orElseThrow();
+        assertThat(toAda.text()).contains("Backend Engineer").doesNotContain("Security Engineer");
+    }
+
+    @Test
+    void rowsThatAreNotDueYetWait() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1), NOW.plusSeconds(60));
+
+        sender.sendDue();
+        assertThat(inbox.sent).isEmpty();
+
+        clock.advance(Duration.ofMinutes(1));
+        sender.sendDue();
+        assertThat(inbox.sent).hasSize(1);
+    }
+
+    @Test
+    void onlyTheDueRowsGoInTheEmail() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(ada, posting("Later Engineer", "MID", null, false, 2), NOW.plusSeconds(3600));
+
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().text()).contains("Backend Engineer").doesNotContain("Later Engineer");
+        assertThat(jdbc.sql("SELECT status FROM notification_log ORDER BY id").query(String.class).list())
+                .containsExactly("SENT", "PENDING");
+    }
+
+    @Test
+    void markingSentNeverOverwritesARowThatIsNoLongerPending() {
+        long skipped = posting("Closed Engineer", "MID", null, false, 1);
+        queue(ada, skipped);
+        jdbc.sql("UPDATE notification_log SET status = 'SKIPPED'").update();
+        long id = jdbc.sql("SELECT id FROM notification_log").query(Long.class).single();
+
+        assertThat(outbox.markSent(ada, List.of(id), NOW)).isZero();
+        assertThat(statuses()).containsOnly("SKIPPED");
+    }
+
+    @Test
+    void anUnexpectedErrorForOneUserDoesNotStopTheNext() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(grace, posting("Security Engineer", "MID", null, false, 2));
+        AlertEmail breaksForAda = new AlertEmail() {
+            @Override
+            EmailMessage render(DueAlerts due) {
+                if (due.email().equals("ada@example.com")) {
+                    throw new IllegalStateException("template bug");
+                }
+                return super.render(due);
+            }
+        };
+        sender = new AlertSender(outbox, breaksForAda, inbox, PROPERTIES, clock);
+
+        sender.sendDue();
+
+        assertThat(inbox.sent).extracting(EmailMessage::to).containsExactly("grace@example.com");
+        assertThat(jdbc.sql("SELECT status FROM notification_log WHERE user_id = ?").param(ada).query(String.class).single())
+                .isEqualTo("PENDING");
+    }
+
+    @Test
+    void theSenderBeanIsNotTransactional() {
+        assertThat(AopUtils.isAopProxy(context.getBean(AlertSender.class))).isFalse();
+    }
+
+    @Test
+    void sentRowsAreNeverSentAgain() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+
+        sender.sendDue();
+        sender.sendDue();
+
+        assertThat(inbox.sent).hasSize(1);
+    }
+
+    @Test
+    void aClosedPostingIsLeftOutAndSkipped() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        long closed = posting("Closed Engineer", "MID", null, false, 2);
+        queue(ada, closed);
+        jdbc.sql("UPDATE job_postings SET active = FALSE WHERE id = ?").param(closed).update();
+
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().text()).contains("Backend Engineer").doesNotContain("Closed Engineer");
+        assertThat(jdbc.sql("SELECT status FROM notification_log WHERE job_posting_id = ?").param(closed)
+                .query(String.class).single()).isEqualTo("SKIPPED");
+    }
+
+    @Test
+    void whenEveryPostingHasClosedNoEmailIsSent() {
+        long closed = posting("Closed Engineer", "MID", null, false, 1);
+        queue(ada, closed);
+        jdbc.sql("UPDATE job_postings SET active = FALSE").update();
+
+        sender.sendDue();
+
+        assertThat(inbox.sent).isEmpty();
+        assertThat(statuses()).containsOnly("SKIPPED");
+    }
+
+    @Test
+    void aFailureIsRetriedTenMinutesLater() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.failNext(1);
+
+        sender.sendDue();
+        assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).single())
+                .isEqualTo("PENDING:1");
+        assertThat(jdbc.sql("SELECT send_after FROM notification_log").query(Timestamp.class).single().toInstant())
+                .isEqualTo(NOW.plus(Duration.ofMinutes(10)));
+
+        clock.advance(Duration.ofMinutes(9));
+        sender.sendDue();
+        assertThat(inbox.attempts).isEqualTo(1);
+
+        clock.advance(Duration.ofMinutes(1));
+        sender.sendDue();
+        assertThat(inbox.sent).hasSize(1);
+        assertThat(statuses()).containsOnly("SENT");
+    }
+
+    @Test
+    void theThirdFailureMarksTheRowsFailed() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(ada, posting("Platform Engineer", "MID", null, false, 2));
+        inbox.failNext(10);
+
+        for (int i = 0; i < 4; i++) {
+            sender.sendDue();
+            clock.advance(Duration.ofMinutes(10));
+        }
+
+        assertThat(inbox.attempts).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).list())
+                .containsOnly("FAILED:3");
+        assertThat(jdbc.sql("SELECT count(*) FROM notification_log WHERE sent_at IS NOT NULL").query(Long.class).single())
+                .isZero();
+    }
+
+    @Test
+    void oneUsersFailureDoesNotStopTheNext() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(grace, posting("Security Engineer", "MID", null, false, 2));
+        inbox.failNext(1);
+
+        sender.sendDue();
+
+        assertThat(inbox.attempts).isEqualTo(2);
+        assertThat(inbox.sent).extracting(EmailMessage::to).containsExactly("grace@example.com");
+    }
+
+    @Test
+    void aRetryOfTheSameEmailReusesItsIdempotencyKey() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.failNext(1);
+
+        sender.sendDue();
+        clock.advance(Duration.ofMinutes(10));
+        sender.sendDue();
+
+        assertThat(inbox.keys).hasSize(2);
+        assertThat(new HashSet<>(inbox.keys)).hasSize(1);
+        assertThat(inbox.keys.getFirst()).startsWith("alerts/" + ada + "/");
+    }
+
+    @Test
+    void theKeyStaysTheSameWhenTheEmailsContentChangesBetweenAttempts() {
+        long posting = posting("Backend Engineer", "MID", null, false, 1);
+        queue(ada, posting);
+        inbox.failNext(1);
+
+        sender.sendDue();
+        jdbc.sql("UPDATE job_postings SET title = 'Backend Engineer II' WHERE id = ?").param(posting).update();
+        jdbc.sql("UPDATE users SET name = 'Ada L.' WHERE id = ?").param(ada).update();
+        clock.advance(Duration.ofMinutes(10));
+        sender.sendDue();
+
+        assertThat(inbox.sent.getFirst().subject()).contains("Backend Engineer II");
+        assertThat(new HashSet<>(inbox.keys)).hasSize(1);
+    }
+
+    @Test
+    void ifMarkingSentFailsTheNextRunResendsWithTheSameKey() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        AlertOutbox failsOnce = new AlertOutbox(jdbc) {
+            private boolean failed;
+
+            @Override
+            public int markSent(long userId, List<Long> notificationIds, Instant now) {
+                if (!failed) {
+                    failed = true;
+                    throw new IllegalStateException("database went away");
+                }
+                return super.markSent(userId, notificationIds, now);
+            }
+        };
+        sender = new AlertSender(failsOnce, emails, inbox, PROPERTIES, clock);
+
+        sender.sendDue();
+        assertThat(statuses()).containsOnly("PENDING");
+        sender.sendDue();
+
+        assertThat(inbox.sent).hasSize(2);
+        assertThat(inbox.keys.get(0)).isEqualTo(inbox.keys.get(1));
+        assertThat(statuses()).containsOnly("SENT");
+    }
+
+    @Test
+    void aRateLimitStopsTheRunWithoutUsingAnAttempt() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(grace, posting("Security Engineer", "MID", null, false, 2));
+        inbox.rateLimitNext(null);
+
+        sender.sendDue();
+
+        assertThat(inbox.attempts).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).list())
+                .containsOnly("PENDING:0");
+
+        sender.sendDue();
+        assertThat(inbox.sent).hasSize(2);
+    }
+
+    @Test
+    void repeatedRateLimitsNeverMarkRowsFailed() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+
+        for (int i = 0; i < 5; i++) {
+            inbox.rateLimitNext(null);
+            sender.sendDue();
+            clock.advance(Duration.ofMinutes(10));
+        }
+
+        assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).single())
+                .isEqualTo("PENDING:0");
+    }
+
+    @Test
+    void retryAfterPausesTheSender() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.rateLimitNext(Duration.ofMinutes(2));
+
+        sender.sendDue();
+        clock.advance(Duration.ofMinutes(1));
+        sender.sendDue();
+        assertThat(inbox.attempts).isEqualTo(1);
+
+        clock.advance(Duration.ofMinutes(1));
+        sender.sendDue();
+        assertThat(inbox.sent).hasSize(1);
+    }
+
+    @Test
+    void sendsArePacedSoABurstStaysUnderTheProvidersLimit() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(grace, posting("Security Engineer", "MID", null, false, 2));
+        sender = new AlertSender(outbox, emails, inbox,
+                new AlertSenderProperties(Duration.ofMinutes(10), 3, Duration.ofMillis(150)), clock);
+
+        sender.sendDue();
+
+        assertThat(inbox.sent).hasSize(2);
+        assertThat(Duration.ofNanos(inbox.sendTimes.get(1) - inbox.sendTimes.get(0)))
+                .isGreaterThanOrEqualTo(Duration.ofMillis(150));
+    }
+
+    @Test
+    void aUserDeletedMidRunIsSkippedQuietly() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(grace, posting("Security Engineer", "MID", null, false, 2));
+        AlertOutbox staleList = new AlertOutbox(jdbc) {
+            @Override
+            List<Long> usersWithDueAlerts(Instant now) {
+                List<Long> users = super.usersWithDueAlerts(now);
+                jdbc.sql("DELETE FROM users WHERE id = ?").param(ada).update();
+                return users;
+            }
+        };
+
+        assertThat(outbox.load(ada, NOW).alerts()).hasSize(1);
+        new AlertSender(staleList, emails, inbox, PROPERTIES, clock).sendDue();
+
+        assertThat(outbox.load(ada, NOW).alerts()).isEmpty();
+        assertThat(inbox.sent).extracting(EmailMessage::to).containsExactly("grace@example.com");
+    }
+
+    @Test
+    void differentEmailsGetDifferentIdempotencyKeys() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        sender.sendDue();
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        sender.sendDue();
+
+        assertThat(new HashSet<>(inbox.keys)).hasSize(2);
+    }
+
+    @Test
+    void theEmailIsSentOutsideAnyTransaction() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+
+        sender.sendDue();
+
+        assertThat(inbox.sentInsideTransaction).isFalse();
+    }
+
+    @Test
+    void testsNeverUseTheRealResendSender() {
+        assertThat(context.getBean(EmailSender.class).getClass().getSimpleName()).isEqualTo("LoggingEmailSender");
+    }
+
+    @Test
+    void theDatabaseRejectsUnknownStatuses() {
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+
+        assertThat(statuses()).containsOnly("PENDING");
+        assertThatThrownBy(
+                        () -> jdbc.sql("UPDATE notification_log SET status = 'BOUNCED'").update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private long posting(String title, String level, String location, boolean remote, int minutesBeforeNow) {
+        String externalId = String.valueOf(++nextExternalId);
+        return jdbc.sql("""
+                        INSERT INTO job_postings (company_id, external_id, title, location, remote, url, role_family,
+                                                  seniority, classifier_version, first_seen_at)
+                        VALUES (?, ?, ?, ?, ?, ?, 'SOFTWARE', ?, 1, ?)
+                        RETURNING id""")
+                .params(acme, externalId, title, location, remote, "https://example.com/jobs/" + externalId, level,
+                        Timestamp.from(NOW.minus(Duration.ofMinutes(minutesBeforeNow))))
+                .query(Long.class).single();
+    }
+
+    private void queue(long userId, long postingId) {
+        queue(userId, postingId, NOW);
+    }
+
+    private void queue(long userId, long postingId, Instant sendAfter) {
+        jdbc.sql("INSERT INTO notification_log (user_id, job_posting_id, send_after) VALUES (?, ?, ?)")
+                .params(userId, postingId, Timestamp.from(sendAfter)).update();
+    }
+
+    private List<String> statuses() {
+        return jdbc.sql("SELECT status FROM notification_log").query(String.class).list();
+    }
+
+    private static class FakeEmailSender implements EmailSender {
+
+        final List<EmailMessage> sent = new ArrayList<>();
+        final List<String> keys = new ArrayList<>();
+        final List<Long> sendTimes = new ArrayList<>();
+        int attempts;
+        int failuresLeft;
+        boolean sentInsideTransaction;
+        boolean rateLimited;
+        Duration retryAfter;
+
+        void rateLimitNext(Duration retryAfter) {
+            this.rateLimited = true;
+            this.retryAfter = retryAfter;
+        }
+
+        void failNext(int count) {
+            failuresLeft = count;
+        }
+
+        @Override
+        public void send(EmailMessage message) {
+            attempts++;
+            sendTimes.add(System.nanoTime());
+            keys.add(message.idempotencyKey());
+            sentInsideTransaction |= TransactionSynchronizationManager.isActualTransactionActive();
+            if (rateLimited) {
+                rateLimited = false;
+                throw new EmailRateLimitedException("429", retryAfter, null);
+            }
+            if (failuresLeft > 0) {
+                failuresLeft--;
+                throw new EmailSendException("Resend is down", null);
+            }
+            sent.add(message);
+        }
+    }
+
+    private static class MutableClock extends Clock {
+
+        private Instant now;
+
+        MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+    }
+}
