@@ -103,4 +103,29 @@ class AshbyClientTest {
 
         assertThatThrownBy(() -> client.fetchJobs(acme)).isInstanceOf(HttpServerErrorException.class);
     }
+
+    @Test
+    void findsOneJobInTheBoardBecauseAshbyHasNoSingleJobEndpoint() {
+        server.expect(requestTo(ACME_JOBS))
+                .andRespond(withSuccess(new ClassPathResource("ashby/jobs.json"), MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchJob("acme", "FC5BBC77-A30C-4E7A-9ACC-8A2E748545B4")).contains(
+                new FetchedJob("fc5bbc77-a30c-4e7a-9acc-8a2e748545b4", "Data Engineer", "San Francisco", false,
+                        OPENAI_JOB + "fc5bbc77-a30c-4e7a-9acc-8a2e748545b4", Instant.parse("2023-09-26T22:34:48.884Z")));
+    }
+
+    @Test
+    void aJobMissingFromTheBoardIsEmpty() {
+        server.expect(requestTo(ACME_JOBS))
+                .andRespond(withSuccess(new ClassPathResource("ashby/jobs.json"), MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchJob("acme", "00000000-0000-0000-0000-000000000000")).isEmpty();
+    }
+
+    @Test
+    void aBoardThatNoLongerExistsIsEmpty() {
+        server.expect(requestTo(ACME_JOBS)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThat(client.fetchJob("acme", "fc5bbc77-a30c-4e7a-9acc-8a2e748545b4")).isEmpty();
+    }
 }

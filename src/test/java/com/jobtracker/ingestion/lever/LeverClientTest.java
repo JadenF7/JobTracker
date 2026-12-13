@@ -109,4 +109,24 @@ class LeverClientTest {
 
         assertThatThrownBy(() -> client.fetchJobs(acme)).isInstanceOf(HttpServerErrorException.class);
     }
+
+    @Test
+    void fetchesOneJobFromASavedRealResponse() {
+        server.expect(requestTo(BASE_URL + "/veeva/fe7921e2-83a4-45ea-a217-68958446d4b8"))
+                .andRespond(withSuccess(new ClassPathResource("lever/job.json"), MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchJob("veeva", "fe7921e2-83a4-45ea-a217-68958446d4b8")).contains(
+                new FetchedJob("fe7921e2-83a4-45ea-a217-68958446d4b8",
+                        "Associate Consultant - Agentic CRM Implementation (Entry-Level)", "United Kingdom - London",
+                        false, "https://jobs.lever.co/veeva/fe7921e2-83a4-45ea-a217-68958446d4b8",
+                        Instant.ofEpochMilli(1797015650389L)));
+    }
+
+    @Test
+    void aJobThatNoLongerExistsIsEmpty() {
+        server.expect(requestTo(BASE_URL + "/veeva/00000000-0000-0000-0000-000000000000"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThat(client.fetchJob("veeva", "00000000-0000-0000-0000-000000000000")).isEmpty();
+    }
 }

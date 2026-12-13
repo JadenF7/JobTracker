@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -178,6 +179,11 @@ class IngestionServiceTest {
         @Override
         public List<FetchedJob> fetchJobs(Company company) {
             return answers.get(company.getBoardSlug()).get();
+        }
+
+        @Override
+        public Optional<FetchedJob> fetchJob(String boardSlug, String externalId) {
+            return Optional.empty();
         }
     }
 }

@@ -7,9 +7,11 @@ import com.jobtracker.jobs.Source;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 
 @Component
@@ -37,6 +39,19 @@ public class GreenhouseClient implements JobSource {
             throw new RestClientException("Greenhouse returned no job list for " + company.getBoardSlug());
         }
         return response.jobs().stream().map(GreenhouseClient::toFetchedJob).toList();
+    }
+
+    @Override
+    public Optional<FetchedJob> fetchJob(String boardSlug, String externalId) {
+        try {
+            GreenhouseResponse.Job job = restClient.get()
+                    .uri("/{board}/jobs/{id}", boardSlug, externalId)
+                    .retrieve()
+                    .body(GreenhouseResponse.Job.class);
+            return Optional.ofNullable(job).map(GreenhouseClient::toFetchedJob);
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
     }
 
     static FetchedJob toFetchedJob(GreenhouseResponse.Job job) {
