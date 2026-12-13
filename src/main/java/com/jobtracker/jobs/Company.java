@@ -37,6 +37,8 @@ public class Company {
 
     private Instant lastSuccessAt;
 
+    private Instant firstSyncedAt;
+
     private Integer lastJobCount;
 
     protected Company() {
@@ -76,6 +78,10 @@ public class Company {
 
     public Instant getLastSuccessAt() {
         return lastSuccessAt;
+    }
+
+    public Instant getFirstSyncedAt() {
+        return firstSyncedAt;
     }
 
     public Integer getLastJobCount() {

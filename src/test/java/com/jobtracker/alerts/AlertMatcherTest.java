@@ -56,7 +56,10 @@ class AlertMatcherTest {
         jdbc.sql("INSERT INTO alert_watermark (processed_up_to) VALUES (?)").param(Timestamp.from(WATERMARK)).update();
         ada = users.recordSignIn("google-ada", "ada@example.com", "Ada").getId();
         grace = users.recordSignIn("google-grace", "grace@example.com", "Grace").getId();
-        acme = jdbc.sql("INSERT INTO companies (name, source, board_slug) VALUES ('Acme', 'GREENHOUSE', 'acme') RETURNING id")
+        acme = jdbc.sql("""
+                        INSERT INTO companies (name, source, board_slug, first_synced_at)
+                        VALUES ('Acme', 'GREENHOUSE', 'acme', ?) RETURNING id""")
+                .param(Timestamp.from(WATERMARK.minusSeconds(86400)))
                 .query(Long.class).single();
     }
 
@@ -260,6 +263,30 @@ class AlertMatcherTest {
     void nothingNewLeavesTheWatermarkAlone() {
         assertThat(matcher.match()).isEqualTo(new AlertMatcher.MatchResult(0, WATERMARK));
         assertThat(storedWatermark()).isEqualTo(WATERMARK);
+    }
+
+    @Test
+    void postingsFromACompanysFirstSyncAreBacklogNotNewJobs() {
+        subscribe(ada, search(Set.of(RoleFamily.SOFTWARE)));
+        long newco = jdbc.sql("INSERT INTO companies (name, source, board_slug, first_synced_at) VALUES ('Newco', 'GREENHOUSE', 'newco', ?) RETURNING id")
+                .param(Timestamp.from(WATERMARK.plusSeconds(60))).query(Long.class).single();
+        jdbc.sql("""
+                        INSERT INTO job_postings (company_id, external_id, title, url, role_family, seniority,
+                                                  classifier_version, first_seen_at, posted_at)
+                        VALUES (?, 'old', 'Engineer', 'https://example.com/old', 'SOFTWARE', 'MID', 1, ?, ?)""")
+                .params(newco, Timestamp.from(WATERMARK.plusSeconds(60)), Timestamp.from(WATERMARK.minusSeconds(180L * 86400)))
+                .update();
+
+        assertThat(matcher.match().queued()).isZero();
+    }
+
+    @Test
+    void aCompanyThatHasNeverSyncedNeverAlerts() {
+        subscribe(ada, search(Set.of(RoleFamily.SOFTWARE)));
+        jdbc.sql("UPDATE companies SET first_synced_at = NULL WHERE id = ?").param(acme).update();
+        posting("Engineer", RoleFamily.SOFTWARE, Seniority.MID, null, false, 1);
+
+        assertThat(matcher.match().queued()).isZero();
     }
 
     @Test

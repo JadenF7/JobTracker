@@ -1,9 +1,15 @@
 package com.jobtracker.ingestion;
 
 import com.jobtracker.IntegrationTest;
+import com.jobtracker.accounts.UserService;
+import com.jobtracker.alerts.AlertFrequency;
+import com.jobtracker.alerts.AlertMatcher;
+import com.jobtracker.alerts.AlertService;
+import com.jobtracker.alerts.SavedSearch;
 import com.jobtracker.jobs.Company;
 import com.jobtracker.jobs.CompanyRepository;
 import com.jobtracker.jobs.Source;
+import com.jobtracker.labels.RoleFamily;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,12 +20,16 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +45,12 @@ class IngestionServiceTest {
     private JdbcClient jdbc;
     @Autowired
     private ApplicationContext context;
+    @Autowired
+    private AlertMatcher matcher;
+    @Autowired
+    private AlertService alerts;
+    @Autowired
+    private UserService users;
 
     private final FakeJobSource board = new FakeJobSource();
     private final List<Object> events = new ArrayList<>();
@@ -55,6 +71,47 @@ class IngestionServiceTest {
         service.syncAll();
 
         assertThat(events).containsExactly(new SyncFinished(1, 0));
+    }
+
+    @Test
+    void theFirstSuccessfulSyncIsRememberedAndNeverMoves() {
+        Company acme = company("Acme", "acme");
+        board.fails("acme", () -> new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE));
+        service.syncAll();
+        assertThat(reload(acme).getFirstSyncedAt()).isNull();
+
+        board.lists("acme", job("1"));
+        service.syncAll();
+        Instant first = reload(acme).getFirstSyncedAt();
+        assertThat(first).isNotNull().isEqualTo(reload(acme).getLastSuccessAt());
+
+        service.syncAll();
+        assertThat(reload(acme).getFirstSyncedAt()).isEqualTo(first);
+        assertThat(reload(acme).getLastSuccessAt()).isAfter(first);
+    }
+
+    @Test
+    void aNewlyAddedCompanysExistingJobsDoNotTriggerAlerts() {
+        jdbc.sql("TRUNCATE users CASCADE").update();
+        Instant hourAgo = Instant.now().minusSeconds(3600);
+        jdbc.sql("UPDATE alert_watermark SET processed_up_to = ?").param(Timestamp.from(hourAgo)).update();
+        long userId = users.recordSignIn("google-ada", "ada@example.com", "Ada").getId();
+        long search = alerts.create(userId, new SavedSearch(EnumSet.complementOf(EnumSet.of(RoleFamily.OTHER)), Set.of(),
+                true, List.of(), List.of(), false, AlertFrequency.INSTANT));
+        jdbc.sql("UPDATE alert_subscriptions SET created_at = ? WHERE id = ?").params(Timestamp.from(hourAgo), search).update();
+
+        company("Newco", "newco");
+        board.lists("newco", softwareJob("1"), softwareJob("2"), softwareJob("3"));
+        service.syncAll();
+        assertThat(matcher.match().queued()).isZero();
+
+        board.lists("newco", softwareJob("1"), softwareJob("2"), softwareJob("3"), softwareJob("4"));
+        service.syncAll();
+        assertThat(jdbc.sql("SELECT role_family FROM job_postings WHERE external_id = '4'").query(String.class).single())
+                .isEqualTo("SOFTWARE");
+        assertThat(matcher.match().queued()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT p.external_id FROM notification_log n JOIN job_postings p ON p.id = n.job_posting_id")
+                .query(String.class).list()).containsExactly("4");
     }
 
     @Test
@@ -163,6 +220,10 @@ class IngestionServiceTest {
 
     private static FetchedJob job(String id) {
         return new FetchedJob(id, "Engineer " + id, "New York, NY", false, "https://example.com/jobs/" + id, null);
+    }
+
+    private static FetchedJob softwareJob(String id) {
+        return new FetchedJob(id, "Software Engineer " + id, "New York, NY", false, "https://example.com/jobs/" + id, null);
     }
 
     private static HttpClientErrorException notFound() {

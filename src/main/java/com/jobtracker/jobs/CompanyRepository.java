@@ -17,7 +17,11 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
 
     @Transactional
     @Modifying
-    @Query("update Company c set c.lastSuccessAt = :syncedAt, c.lastJobCount = :jobCount where c.id = :id")
+    @Query("""
+            update Company c
+            set c.lastSuccessAt = :syncedAt, c.lastJobCount = :jobCount,
+                c.firstSyncedAt = coalesce(c.firstSyncedAt, :syncedAt)
+            where c.id = :id""")
     void markSynced(Long id, Instant syncedAt, int jobCount);
 
     @Transactional

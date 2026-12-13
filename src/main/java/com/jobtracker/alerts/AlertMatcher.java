@@ -19,12 +19,14 @@ public class AlertMatcher {
             INSERT INTO notification_log (user_id, job_posting_id, status, send_after)
             SELECT DISTINCT s.user_id, p.id, 'PENDING', CAST(:sendAfter AS TIMESTAMPTZ)
             FROM job_postings p
+            JOIN companies c ON c.id = p.company_id
             JOIN alert_subscriptions s ON p.role_family = ANY (s.role_families)
             WHERE p.first_seen_at > :since
               AND p.first_seen_at <= :until
               AND p.active
               AND p.role_family <> 'OTHER'
               AND p.first_seen_at > s.created_at
+              AND p.first_seen_at > c.first_synced_at
               AND (p.seniority = ANY (s.seniorities)
                    OR (cardinality(s.seniorities) = 0 AND p.seniority <> 'NOT_STATED')
                    OR (s.include_unstated_level AND p.seniority = 'NOT_STATED'))
