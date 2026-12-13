@@ -49,7 +49,7 @@ class SecurityTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/applications", "/applications/1", "/account", "/account/delete", "/actuator/metrics"})
+    @ValueSource(strings = {"/applications", "/applications/1", "/account", "/account/delete", "/alerts", "/alerts/new", "/actuator/metrics"})
     void everythingElseSendsAnonymousVisitorsToGoogleSignIn(String url) throws Exception {
         mvc.perform(get(url))
                 .andExpect(status().is3xxRedirection())

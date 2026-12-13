@@ -17,6 +17,7 @@
     <nav>
         <a th:href="@{/}">Jobs</a>
         <a th:if="${signedInName != null}" th:href="@{/applications}">My applications</a>
+        <a th:if="${signedInName != null}" th:href="@{/alerts}">Alerts</a>
         <a th:if="${signedInName != null}" th:href="@{/account}">Account</a>
     </nav>
     <form th:if="${signedInName != null}" method="post" th:action="@{/logout}">

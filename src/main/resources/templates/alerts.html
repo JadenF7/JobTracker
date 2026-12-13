@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Alerts</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+    <style>
+        td form { display: inline; margin: 0; }
+        td a { margin-right: 0.75rem; }
+    </style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <h1>Alerts</h1>
+    <p class="muted">Saved searches. Emails for new matching jobs start in a later update.</p>
+    <p><a th:href="@{/alerts/new}">New saved search</a></p>
+
+    <p th:if="${searches.isEmpty()}">
+        No saved searches yet. Filter the <a th:href="@{/}">jobs page</a> and choose <strong>Save this search as an alert</strong>, or start a new one.
+    </p>
+
+    <table th:unless="${searches.isEmpty()}">
+        <thead>
+        <tr>
+            <th>Matches</th>
+            <th>Emails</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="saved : ${searches}">
+            <td th:text="${saved.search().summary()}">Software · Entry or not stated</td>
+            <td th:text="${saved.search().frequency().label()}">Instant</td>
+            <td>
+                <a th:href="@{/alerts/{id}/edit(id=${saved.id()})}">Edit</a>
+                <form method="post" th:action="@{/alerts/{id}/delete(id=${saved.id()})}">
+                    <button type="submit">Delete</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

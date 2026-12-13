@@ -54,6 +54,8 @@
         </label>
         <button type="submit">Filter</button>
         <a th:href="@{/}" th:unless="${filter.isUnfiltered()}">Clear filters</a>
+        <a th:if="${signedInName != null}"
+           th:href="@{/alerts/new(role=${filter.roles()},level=${filter.levels()},excludeUnstated=${!filter.includeUnstatedLevel()},remote=${filter.remoteOnly()})}">Save this search as an alert</a>
     </form>
 
     <p th:if="${jobs.isEmpty() and filter.isUnfiltered()}">No jobs yet. The first sync runs about 10 seconds after the app starts.</p>
