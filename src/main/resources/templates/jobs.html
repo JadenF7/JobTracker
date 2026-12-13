@@ -17,6 +17,7 @@
 <body>
 <main>
     <header th:replace="~{fragments :: header}"></header>
+    <p th:if="${accountDeleted}" role="status">Your account and all your applications were deleted.</p>
     <h1>Newest jobs</h1>
     <nav>
         <a th:href="@{/?level=ENTRY&amp;level=INTERN&amp;excludeUnstated=true&amp;postedWithin=7}">Early career, posted this week</a>

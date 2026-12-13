@@ -49,7 +49,7 @@ class SecurityTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/applications", "/applications/1", "/account", "/actuator/metrics"})
+    @ValueSource(strings = {"/applications", "/applications/1", "/account", "/account/delete", "/actuator/metrics"})
     void everythingElseSendsAnonymousVisitorsToGoogleSignIn(String url) throws Exception {
         mvc.perform(get(url))
                 .andExpect(status().is3xxRedirection())
@@ -58,7 +58,7 @@ class SecurityTest {
 
     @Test
     void signedInUsersGetPastTheSignInCheck() throws Exception {
-        mvc.perform(get("/account").with(oidcLogin()))
+        mvc.perform(get("/no-such-page").with(oidcLogin()))
                 .andExpect(status().isNotFound());
     }
 

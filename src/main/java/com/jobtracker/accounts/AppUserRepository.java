@@ -20,4 +20,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     int upsert(String googleSubject, String email, String name);
 
     Optional<AppUser> findByGoogleSubject(String googleSubject);
+
+    @Modifying
+    @Query(value = "DELETE FROM users WHERE id = :id", nativeQuery = true)
+    int deleteAccount(long id);
 }

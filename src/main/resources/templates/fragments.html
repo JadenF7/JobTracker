@@ -17,6 +17,7 @@
     <nav>
         <a th:href="@{/}">Jobs</a>
         <a th:if="${signedInName != null}" th:href="@{/applications}">My applications</a>
+        <a th:if="${signedInName != null}" th:href="@{/account}">Account</a>
     </nav>
     <form th:if="${signedInName != null}" method="post" th:action="@{/logout}">
         Signed in as <strong th:text="${signedInName}">Ada</strong>

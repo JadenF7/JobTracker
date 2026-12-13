@@ -74,6 +74,27 @@ class UserServiceTest {
         assertThat(repository.count()).isEqualTo(2);
     }
 
+    @Test
+    void deleteRemovesOnlyThatUser() {
+        AppUser ada = users.recordSignIn("google-123", "ada@example.com", "Ada");
+        AppUser grace = users.recordSignIn("google-456", "grace@example.com", "Grace");
+
+        assertThat(users.delete(ada.getId())).isTrue();
+        assertThat(users.delete(ada.getId())).isFalse();
+        assertThat(repository.findAll()).extracting(AppUser::getId).containsExactly(grace.getId());
+        assertThat(users.findIdForSubject("google-123")).isEmpty();
+    }
+
+    @Test
+    void signingInAgainAfterDeletionStartsANewAccount() {
+        AppUser before = users.recordSignIn("google-123", "ada@example.com", "Ada");
+        users.delete(before.getId());
+
+        AppUser after = users.recordSignIn("google-123", "ada@example.com", "Ada");
+
+        assertThat(after.getId()).isNotEqualTo(before.getId());
+    }
+
     private int upsert(String googleSubject, String email, String name) {
         return transaction.execute(status -> repository.upsert(googleSubject, email, name));
     }
