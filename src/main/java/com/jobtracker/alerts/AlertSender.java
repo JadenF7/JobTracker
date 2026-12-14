@@ -4,6 +4,8 @@ import com.jobtracker.email.EmailAlreadySentException;
 import com.jobtracker.email.EmailMessage;
 import com.jobtracker.email.EmailRateLimitedException;
 import com.jobtracker.email.EmailSender;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -24,14 +26,28 @@ public class AlertSender {
     private final EmailSender sender;
     private final AlertSenderProperties properties;
     private final Clock clock;
+    private final MeterRegistry meters;
+    private final Counter sent;
+    private final Counter retrying;
+    private final Counter gaveUp;
     private Instant pausedUntil = Instant.MIN;
 
-    AlertSender(AlertOutbox outbox, AlertEmail emails, EmailSender sender, AlertSenderProperties properties, Clock clock) {
+    AlertSender(AlertOutbox outbox, AlertEmail emails, EmailSender sender, AlertSenderProperties properties, Clock clock,
+                MeterRegistry meters) {
         this.outbox = outbox;
         this.emails = emails;
         this.sender = sender;
         this.properties = properties;
         this.clock = clock;
+        this.meters = meters;
+        this.sent = Counter.builder("alerts.sent").description("Alert emails sent").register(meters);
+        this.retrying = failed(meters, "retrying");
+        this.gaveUp = failed(meters, "gave_up");
+    }
+
+    private static Counter failed(MeterRegistry meters, String outcome) {
+        return Counter.builder("alerts.failed").description("Alert emails that failed to send")
+                .tag("outcome", outcome).register(meters);
     }
 
     public void sendDue() {
@@ -67,17 +83,21 @@ public class AlertSender {
             sender.send(message);
         } catch (EmailAlreadySentException e) {
             outbox.markSent(userId, due.notificationIds(), Instant.now(clock));
+            sent.increment();
             log.info("Resend had already sent this email to user {} ({}); marked {} alerts sent",
                     userId, e.getMessage(), due.alerts().size());
             return true;
         } catch (EmailRateLimitedException e) {
             pausedUntil = resumeAfter(e, Instant.now(clock));
+            Counter.builder("alerts.paused").description("Times sending paused for an email provider limit")
+                    .tag("limit", e.limit().name()).register(meters).increment();
             log.warn("Email provider limit reached ({}); alerts stay pending and sending resumes at {}",
                     e.getMessage(), pausedUntil);
             return false;
         } catch (RuntimeException e) {
             AlertOutbox.FailedAttempt attempt = outbox.markFailedAttempt(userId, due.notificationIds(),
                     now.plus(properties.retryAfter()), properties.maxAttempts());
+            (attempt.gaveUp() > 0 ? gaveUp : retrying).increment();
             if (attempt.gaveUp() > 0) {
                 log.warn("Gave up emailing {} alerts to user {} after {} attempts: {}",
                         attempt.gaveUp(), userId, properties.maxAttempts(), e.getMessage());
@@ -90,6 +110,7 @@ public class AlertSender {
         }
 
         outbox.markSent(userId, due.notificationIds(), Instant.now(clock));
+        sent.increment();
         log.info("Emailed {} alerts to user {}", due.alerts().size(), userId);
         return true;
     }

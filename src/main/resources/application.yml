@@ -40,7 +40,14 @@ jobtracker:
     from: JobTracker <onboarding@resend.dev>
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        add-additional-paths: true

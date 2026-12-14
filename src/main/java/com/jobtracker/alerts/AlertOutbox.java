@@ -27,6 +27,12 @@ class AlertOutbox {
                 .query(Long.class).list();
     }
 
+    long countDue(Instant now) {
+        return jdbc.sql("SELECT count(*) FROM notification_log WHERE status = 'PENDING' AND send_after <= :now")
+                .param("now", Timestamp.from(now))
+                .query(Long.class).single();
+    }
+
     @Transactional
     public DueAlerts load(long userId, Instant now) {
         jdbc.sql("""

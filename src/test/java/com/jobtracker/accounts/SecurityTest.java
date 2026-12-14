@@ -43,8 +43,8 @@ class SecurityTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/actuator/health", "/actuator/info"})
-    void healthAndInfoArePublic(String url) throws Exception {
+    @ValueSource(strings = {"/livez", "/readyz"})
+    void theHealthChecksArePublic(String url) throws Exception {
         mvc.perform(get(url)).andExpect(status().isOk());
     }
 
