@@ -8,6 +8,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.SavedRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -118,6 +122,63 @@ class TrackControllerTest {
     @Test
     void anonymousVisitorsSeeNoTrackButton() throws Exception {
         assertThat(page(get("/"))).contains("Backend Engineer").doesNotContain("/applications/track");
+    }
+
+    @Test
+    void theEmailLinkShowsAConfirmationPageAndTracksNothing() throws Exception {
+        String html = page(get("/applications/track").param("jobId", String.valueOf(posting)).with(asAda()));
+
+        assertThat(html).contains("Backend Engineer", "Acme", "href=\"https://example.com/jobs/1\"",
+                "action=\"/applications/track\"", "name=\"jobId\" value=\"" + posting + "\"",
+                "name=\"returnTo\" value=\"/applications\"", "name=\"_csrf\"", ">Track this job</button>");
+        assertThat(applications.trackedPostings(ada)).isEmpty();
+    }
+
+    @Test
+    void theConfirmationButtonTracksTheJobAndOpensMyApplications() throws Exception {
+        mvc.perform(post("/applications/track").with(asAda()).with(csrf())
+                        .param("jobId", String.valueOf(posting)).param("returnTo", "/applications"))
+                .andExpect(redirectedUrl("/applications"));
+
+        assertThat(applications.trackedPostings(ada)).containsOnlyKeys(posting);
+    }
+
+    @Test
+    void theConfirmationPageLinksToAnApplicationThatAlreadyExists() throws Exception {
+        long id = applications.track(ada, posting);
+
+        String html = page(get("/applications/track").param("jobId", String.valueOf(posting)).with(asAda()));
+
+        assertThat(html).contains("already tracking", "/applications/" + id + "\"").doesNotContain(">Track this job</button>");
+    }
+
+    @Test
+    void theConfirmationPageSaysWhenThePostingHasClosed() throws Exception {
+        String open = page(get("/applications/track").param("jobId", String.valueOf(posting)).with(asAda()));
+        jdbc.sql("UPDATE job_postings SET active = FALSE").update();
+        String closed = page(get("/applications/track").param("jobId", String.valueOf(posting)).with(asAda()));
+
+        assertThat(open).doesNotContain("has closed");
+        assertThat(closed).contains("This posting has closed", ">Track this job</button>");
+    }
+
+    @Test
+    void theConfirmationPageForAnUnknownPostingIsNotFound() throws Exception {
+        mvc.perform(get("/applications/track").param("jobId", "999999").with(asAda())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void signedOutVisitorsSignInAndComeBackToTheConfirmationPage() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+
+        mvc.perform(get("/applications/track?jobId=" + posting).session(session))
+                .andExpect(redirectedUrl("/oauth2/authorization/google"));
+
+        SavedRequest saved = new HttpSessionRequestCache().getRequest(new MockHttpServletRequest() {{
+            setSession(session);
+        }}, null);
+        assertThat(saved.getRedirectUrl()).contains("/applications/track?jobId=" + posting);
+        assertThat(applications.trackedPostings(ada)).isEmpty();
     }
 
     private RequestPostProcessor asAda() {

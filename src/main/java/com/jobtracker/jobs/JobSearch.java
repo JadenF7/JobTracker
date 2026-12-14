@@ -29,6 +29,10 @@ public class JobSearch {
         return postings.findItem(id);
     }
 
+    public boolean isOpen(long id) {
+        return postings.findById(id).map(JobPosting::isActive).orElse(false);
+    }
+
     public Optional<JobListItem> findByUrl(String url) {
         return postings.findItemsByUrl(url, Limit.of(1)).stream().findFirst();
     }

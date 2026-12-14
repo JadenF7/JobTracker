@@ -75,6 +75,22 @@ class AlertMatcherTest {
     }
 
     @Test
+    void eachRowRemembersEverySearchThatMatchedIt() {
+        long software = subscribe(ada, search(Set.of(RoleFamily.SOFTWARE)));
+        long softwareOrData = subscribe(ada, search(Set.of(RoleFamily.SOFTWARE, RoleFamily.DATA)));
+        subscribe(ada, search(Set.of(RoleFamily.SECURITY)));
+        long gracesSearch = subscribe(grace, search(Set.of(RoleFamily.SOFTWARE)));
+        long engineer = posting("Engineer", RoleFamily.SOFTWARE, Seniority.ENTRY, null, false, 1);
+        long analyst = posting("Analyst", RoleFamily.DATA, Seniority.ENTRY, null, false, 2);
+
+        matcher.match();
+
+        assertThat(searchesFor(ada, engineer)).containsExactly(software, softwareOrData);
+        assertThat(searchesFor(ada, analyst)).containsExactly(softwareOrData);
+        assertThat(searchesFor(grace, engineer)).containsExactly(gracesSearch);
+    }
+
+    @Test
     void matchesOnlyTheChosenLevelsWhenNotStatedIsExcluded() {
         subscribe(ada, new SavedSearch(Set.of(RoleFamily.SOFTWARE), Set.of(Seniority.ENTRY), false,
                 List.of(), List.of(), false, null));
@@ -318,10 +334,16 @@ class AlertMatcherTest {
         assertThat(jdbc.sql("SELECT user_id FROM notification_log").query(Long.class).list()).containsExactly(grace);
     }
 
-    private void subscribe(long userId, SavedSearch search) {
+    private List<Long> searchesFor(long userId, long postingId) {
+        return jdbc.sql("SELECT unnest(subscription_ids) FROM notification_log WHERE user_id = ? AND job_posting_id = ?")
+                .params(userId, postingId).query(Long.class).list();
+    }
+
+    private long subscribe(long userId, SavedSearch search) {
         long id = alerts.create(userId, search);
         jdbc.sql("UPDATE alert_subscriptions SET created_at = ? WHERE id = ?")
                 .params(Timestamp.from(WATERMARK.minusSeconds(3600)), id).update();
+        return id;
     }
 
     private long posting(String title, RoleFamily role, Seniority level, String location, boolean remote,

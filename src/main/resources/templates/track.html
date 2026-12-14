@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Track a job</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+</head>
+<body>
+<main th:with="job=${preview.job()}">
+    <header th:replace="~{fragments :: header}"></header>
+    <h1 th:text="${job.title()}">Backend Engineer</h1>
+    <p>
+        <span th:text="${job.companyName()}">Acme</span>
+        <span class="muted" th:if="${job.location() != null}" th:text="|· ${job.location()}|">· New York, NY</span>
+        · <a th:href="${job.url()}" rel="noopener noreferrer">View the posting</a>
+    </p>
+
+    <p th:unless="${preview.open()}">This posting has closed on the company's board. You can still track it.</p>
+
+    <p th:if="${preview.applicationId() != null}">
+        You're already tracking this job.
+        <a th:href="@{/applications/{id}(id=${preview.applicationId()})}">Open it</a>
+    </p>
+
+    <form th:if="${preview.applicationId() == null}" method="post" th:action="@{/applications/track}">
+        <input type="hidden" name="jobId" th:value="${job.id()}">
+        <input type="hidden" name="returnTo" value="/applications">
+        <button type="submit">Track this job</button>
+    </form>
+</main>
+</body>
+</html>

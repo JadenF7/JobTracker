@@ -1,5 +1,6 @@
 package com.jobtracker.email;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -7,6 +8,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 class ResendEmailSender implements EmailSender {
 
@@ -24,7 +26,8 @@ class ResendEmailSender implements EmailSender {
             restClient.post()
                     .uri("/emails")
                     .header("Idempotency-Key", message.idempotencyKey())
-                    .body(new ResendRequest(from, List.of(message.to()), message.subject(), message.html(), message.text()))
+                    .body(new ResendRequest(from, List.of(message.to()), message.subject(), message.html(), message.text(),
+                            message.headers().isEmpty() ? null : message.headers()))
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientResponseException e) {
@@ -80,6 +83,8 @@ class ResendEmailSender implements EmailSender {
     record ResendError(String name) {
     }
 
-    record ResendRequest(String from, List<String> to, String subject, String html, String text) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record ResendRequest(String from, List<String> to, String subject, String html, String text,
+                         Map<String, String> headers) {
     }
 }

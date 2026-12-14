@@ -34,14 +34,16 @@ class AlertOutbox {
                         FROM job_postings p
                         WHERE p.id = n.job_posting_id
                           AND n.user_id = :userId AND n.status = 'PENDING' AND n.send_after <= :now
-                          AND NOT p.active""")
+                          AND (NOT p.active
+                               OR NOT EXISTS (SELECT 1 FROM alert_subscriptions s
+                                              WHERE s.user_id = n.user_id AND s.id = ANY (n.subscription_ids)))""")
                 .param("userId", userId)
                 .param("now", Timestamp.from(now))
                 .update();
 
         List<DueRow> rows = jdbc.sql("""
-                        SELECT n.id, p.title, c.name AS company, p.seniority, p.location, p.remote, p.url,
-                               coalesce(p.posted_at, p.first_seen_at) AS posted_at, n.delivery, u.email,
+                        SELECT n.id, p.id AS job_posting_id, p.title, c.name AS company, p.seniority, p.location, p.remote, p.url,
+                               coalesce(p.posted_at, p.first_seen_at) AS posted_at, n.delivery, u.email, u.unsubscribe_token AS user_token,
                                u.name AS user_name
                         FROM notification_log n
                         JOIN users u ON u.id = n.user_id
@@ -51,18 +53,29 @@ class AlertOutbox {
                         ORDER BY coalesce(p.posted_at, p.first_seen_at) DESC, n.id""")
                 .param("userId", userId)
                 .param("now", Timestamp.from(now))
-                .query((rs, row) -> new DueRow(rs.getString("email"), rs.getString("user_name"),
-                        new DueAlert(rs.getLong("id"), rs.getString("title"), rs.getString("company"),
+                .query((rs, row) -> new DueRow(rs.getString("email"), rs.getString("user_name"), rs.getString("user_token"),
+                        new DueAlert(rs.getLong("id"), rs.getLong("job_posting_id"), rs.getString("title"), rs.getString("company"),
                                 Seniority.valueOf(rs.getString("seniority")), rs.getString("location"),
                                 rs.getBoolean("remote"), rs.getString("url"), rs.getTimestamp("posted_at").toInstant(),
                                 "DIGEST".equals(rs.getString("delivery")))))
                 .list();
 
         if (rows.isEmpty()) {
-            return new DueAlerts(userId, null, null, List.of());
+            return new DueAlerts(userId, null, null, List.of(), List.of(), null);
         }
+
+        List<String> unsubscribeTokens = jdbc.sql("""
+                        SELECT DISTINCT s.unsubscribe_token
+                        FROM notification_log n
+                        JOIN alert_subscriptions s ON s.user_id = n.user_id AND s.id = ANY (n.subscription_ids)
+                        WHERE n.user_id = :userId AND n.status = 'PENDING' AND n.send_after <= :now
+                        ORDER BY s.unsubscribe_token""")
+                .param("userId", userId)
+                .param("now", Timestamp.from(now))
+                .query(String.class).list();
+
         return new DueAlerts(userId, rows.getFirst().email(), rows.getFirst().name(),
-                rows.stream().map(DueRow::alert).toList());
+                rows.stream().map(DueRow::alert).toList(), unsubscribeTokens, rows.getFirst().unsubscribeAllToken());
     }
 
     @Transactional
@@ -97,6 +110,6 @@ class AlertOutbox {
     record FailedAttempt(int gaveUp, int willRetry) {
     }
 
-    private record DueRow(String email, String name, DueAlert alert) {
+    private record DueRow(String email, String name, String unsubscribeAllToken, DueAlert alert) {
     }
 }

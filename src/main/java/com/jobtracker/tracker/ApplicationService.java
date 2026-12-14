@@ -42,6 +42,14 @@ public class ApplicationService {
         return applications.findIdByUserIdAndJobPostingId(userId, jobPostingId).orElseThrow();
     }
 
+    @Transactional(readOnly = true)
+    public TrackPreview previewTracking(long userId, long jobPostingId) {
+        JobListItem job = jobs.find(jobPostingId)
+                .orElseThrow(() -> new PostingNotFoundException("No posting " + jobPostingId));
+        return new TrackPreview(job, jobs.isOpen(jobPostingId),
+                applications.findIdByUserIdAndJobPostingId(userId, jobPostingId).orElse(null));
+    }
+
     @Transactional
     public long createFromLink(long userId, String url, String company, String title) {
         String link = required(url, "link", MAX_URL_LENGTH);

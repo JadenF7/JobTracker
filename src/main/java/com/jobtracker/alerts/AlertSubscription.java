@@ -13,8 +13,10 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -22,6 +24,8 @@ import java.util.stream.Collectors;
 @Entity
 @Table(name = "alert_subscriptions")
 class AlertSubscription {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,6 +60,9 @@ class AlertSubscription {
     @Column(nullable = false)
     private AlertFrequency frequency;
 
+    @Column(nullable = false, updatable = false)
+    private String unsubscribeToken;
+
     @Column(nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -64,6 +71,7 @@ class AlertSubscription {
 
     AlertSubscription(long userId, SavedSearch search) {
         this.userId = userId;
+        this.unsubscribeToken = newToken();
         apply(search);
     }
 
@@ -94,6 +102,16 @@ class AlertSubscription {
 
     Long getId() {
         return id;
+    }
+
+    String getUnsubscribeToken() {
+        return unsubscribeToken;
+    }
+
+    private static String newToken() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static String[] names(Collection<? extends Enum<?>> values) {
