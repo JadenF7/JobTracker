@@ -8,6 +8,8 @@ import com.jobtracker.email.EmailRateLimitedException;
 import com.jobtracker.email.EmailSendException;
 import com.jobtracker.email.EmailSender;
 import com.jobtracker.labels.RoleFamily;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
@@ -64,6 +66,7 @@ class AlertSenderTest {
 
     private final FakeEmailSender inbox = new FakeEmailSender();
     private final MutableClock clock = new MutableClock(NOW);
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private AlertSender sender;
     private long ada;
     private long grace;
@@ -81,7 +84,7 @@ class AlertSenderTest {
                 .query(Long.class).single();
         adasSearch = alerts.create(ada, search(Set.of(RoleFamily.SOFTWARE)));
         gracesSearch = alerts.create(grace, search(Set.of(RoleFamily.SOFTWARE)));
-        sender = new AlertSender(outbox, emails, inbox, PROPERTIES, clock);
+        sender = new AlertSender(outbox, emails, inbox, PROPERTIES, clock, meters);
     }
 
     @Test
@@ -101,6 +104,7 @@ class AlertSenderTest {
         assertThat(statuses()).containsOnly("SENT");
         assertThat(jdbc.sql("SELECT count(*) FROM notification_log WHERE sent_at = ?").param(Timestamp.from(NOW))
                 .query(Long.class).single()).isEqualTo(3);
+        assertThat(sentCount()).isEqualTo(1);
     }
 
     @Test
@@ -216,7 +220,7 @@ class AlertSenderTest {
                 return super.render(due);
             }
         };
-        sender = new AlertSender(outbox, breaksForAda, inbox, PROPERTIES, clock);
+        sender = new AlertSender(outbox, breaksForAda, inbox, PROPERTIES, clock, meters);
 
         sender.sendDue();
 
@@ -436,6 +440,9 @@ class AlertSenderTest {
         sender.sendDue();
         assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).single())
                 .isEqualTo("PENDING:1");
+        assertThat(failedCount("retrying")).isEqualTo(1);
+        assertThat(failedCount("gave_up")).isZero();
+        assertThat(sentCount()).isZero();
         assertThat(jdbc.sql("SELECT send_after FROM notification_log").query(Timestamp.class).single().toInstant())
                 .isEqualTo(NOW.plus(Duration.ofMinutes(10)));
 
@@ -447,6 +454,8 @@ class AlertSenderTest {
         sender.sendDue();
         assertThat(inbox.sent).hasSize(1);
         assertThat(statuses()).containsOnly("SENT");
+        assertThat(sentCount()).isEqualTo(1);
+        assertThat(failedCount("retrying")).isEqualTo(1);
     }
 
     @Test
@@ -463,6 +472,9 @@ class AlertSenderTest {
         assertThat(inbox.attempts).isEqualTo(3);
         assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).list())
                 .containsOnly("FAILED:3");
+        assertThat(failedCount("retrying")).isEqualTo(2);
+        assertThat(failedCount("gave_up")).isEqualTo(1);
+        assertThat(sentCount()).isZero();
         assertThat(jdbc.sql("SELECT count(*) FROM notification_log WHERE sent_at IS NOT NULL").query(Long.class).single())
                 .isZero();
     }
@@ -524,7 +536,7 @@ class AlertSenderTest {
                 return super.markSent(userId, notificationIds, now);
             }
         };
-        sender = new AlertSender(failsOnce, emails, inbox, PROPERTIES, clock);
+        sender = new AlertSender(failsOnce, emails, inbox, PROPERTIES, clock, meters);
 
         sender.sendDue();
         assertThat(statuses()).containsOnly("PENDING");
@@ -546,6 +558,8 @@ class AlertSenderTest {
         assertThat(inbox.attempts).isEqualTo(1);
         assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).list())
                 .containsOnly("PENDING:0");
+        assertThat(failedCount("retrying") + failedCount("gave_up")).isZero();
+        assertThat(pausedCount("REQUEST_RATE")).isEqualTo(1);
 
         sender.sendDue();
         assertThat(inbox.sent).hasSize(2);
@@ -594,6 +608,8 @@ class AlertSenderTest {
         sender.sendDue();
         assertThat(inbox.sent).hasSize(1);
         assertThat(jdbc.sql("SELECT attempts FROM notification_log").query(Integer.class).single()).isZero();
+        assertThat(pausedCount("DAILY_QUOTA")).isEqualTo(1);
+        assertThat(pausedCount("REQUEST_RATE")).isZero();
     }
 
     @Test
@@ -622,6 +638,32 @@ class AlertSenderTest {
         assertThat(inbox.attempts).isEqualTo(1);
         assertThat(jdbc.sql("SELECT status || ':' || attempts FROM notification_log").query(String.class).single())
                 .isEqualTo("SENT:0");
+        assertThat(sentCount()).isEqualTo(1);
+        assertThat(failedCount("retrying") + failedCount("gave_up")).isZero();
+    }
+
+    @Test
+    void thePendingGaugeCountsDueRowsThatAreNotSentYet() {
+        MeterRegistry appMeters = context.getBean(MeterRegistry.class);
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        queue(grace, posting("Security Engineer", "MID", null, false, 2));
+        queue(ada, posting("Data Engineer", "MID", null, false, 3), Instant.now().plus(Duration.ofDays(1)));
+
+        assertThat(appMeters.get("alerts.pending").gauge().value()).isEqualTo(2);
+
+        sender.sendDue();
+
+        assertThat(appMeters.get("alerts.pending").gauge().value()).isZero();
+    }
+
+    @Test
+    void theSenderBeanCountsIntoTheAppsRegistry() {
+        context.getBean(AlertSender.class);
+        MeterRegistry appMeters = context.getBean(MeterRegistry.class);
+
+        assertThat(appMeters.find("alerts.sent").counter()).isNotNull();
+        assertThat(appMeters.find("alerts.failed").tag("outcome", "retrying").counter()).isNotNull();
+        assertThat(appMeters.find("alerts.failed").tag("outcome", "gave_up").counter()).isNotNull();
     }
 
     @Test
@@ -629,7 +671,7 @@ class AlertSenderTest {
         queue(ada, posting("Backend Engineer", "MID", null, false, 1));
         queue(grace, posting("Security Engineer", "MID", null, false, 2));
         sender = new AlertSender(outbox, emails, inbox,
-                new AlertSenderProperties(Duration.ofMinutes(10), 3, Duration.ofMillis(150)), clock);
+                new AlertSenderProperties(Duration.ofMinutes(10), 3, Duration.ofMillis(150)), clock, meters);
 
         sender.sendDue();
 
@@ -652,7 +694,7 @@ class AlertSenderTest {
         };
 
         assertThat(outbox.load(ada, NOW).alerts()).hasSize(1);
-        new AlertSender(staleList, emails, inbox, PROPERTIES, clock).sendDue();
+        new AlertSender(staleList, emails, inbox, PROPERTIES, clock, meters).sendDue();
 
         assertThat(outbox.load(ada, NOW).alerts()).isEmpty();
         assertThat(inbox.sent).extracting(EmailMessage::to).containsExactly("grace@example.com");
@@ -738,6 +780,19 @@ class AlertSenderTest {
 
     private static SavedSearch search(Set<RoleFamily> roles) {
         return new SavedSearch(roles, Set.of(), true, List.of(), List.of(), false, AlertFrequency.INSTANT);
+    }
+
+    private double sentCount() {
+        return meters.get("alerts.sent").counter().count();
+    }
+
+    private double pausedCount(String limit) {
+        var counter = meters.find("alerts.paused").tag("limit", limit).counter();
+        return counter == null ? 0 : counter.count();
+    }
+
+    private double failedCount(String outcome) {
+        return meters.get("alerts.failed").tag("outcome", outcome).counter().count();
     }
 
     private List<String> statuses() {
