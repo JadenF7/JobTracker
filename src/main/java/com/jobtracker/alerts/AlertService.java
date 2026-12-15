@@ -3,7 +3,9 @@ package com.jobtracker.alerts;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AlertService {
@@ -46,6 +48,34 @@ public class AlertService {
         if (subscriptions.deleteByIdAndUserId(id, userId) == 0) {
             throw new SavedSearchNotFoundException(id);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<SavedSearch> findByUnsubscribeTokens(Collection<String> tokens) {
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        return subscriptions.findByUnsubscribeTokenInOrderByCreatedAtAscIdAsc(tokens).stream()
+                .map(AlertSubscription::toSavedSearch)
+                .toList();
+    }
+
+    @Transactional
+    public int unsubscribe(Collection<String> tokens) {
+        if (tokens.isEmpty()) {
+            return 0;
+        }
+        return subscriptions.deleteByUnsubscribeTokenIn(tokens);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Long> countSearchesForUnsubscribeAll(String token) {
+        return subscriptions.findUserIdByUnsubscribeToken(token).map(subscriptions::countByUserId);
+    }
+
+    @Transactional
+    public Optional<Integer> unsubscribeAll(String token) {
+        return subscriptions.findUserIdByUnsubscribeToken(token).map(subscriptions::deleteByUserId);
     }
 
     private AlertSubscription owned(long userId, long id) {

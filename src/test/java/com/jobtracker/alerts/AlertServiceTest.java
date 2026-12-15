@@ -116,7 +116,9 @@ class AlertServiceTest {
     }
 
     private void insert(String roles, String levels, String frequency) {
-        jdbc.sql("INSERT INTO alert_subscriptions (user_id, role_families, seniorities, frequency) VALUES (?, ?::text[], ?::text[], ?)")
+        jdbc.sql("""
+                        INSERT INTO alert_subscriptions (user_id, role_families, seniorities, frequency, unsubscribe_token)
+                        VALUES (?, ?::text[], ?::text[], ?, gen_random_uuid()::text)""")
                 .params(ada, roles, levels, frequency).update();
     }
 

@@ -17,7 +17,8 @@ public class AlertMatcher {
 
     private static final String QUEUE_MATCHES = """
             WITH matches AS (
-                SELECT s.user_id, p.id AS job_posting_id, bool_or(s.frequency = 'INSTANT') AS wants_instant
+                SELECT s.user_id, p.id AS job_posting_id, bool_or(s.frequency = 'INSTANT') AS wants_instant,
+                       array_agg(s.id ORDER BY s.id) AS subscription_ids
                 FROM job_postings p
                 JOIN companies c ON c.id = p.company_id
                 JOIN alert_subscriptions s ON p.role_family = ANY (s.role_families)
@@ -39,7 +40,7 @@ public class AlertMatcher {
                 GROUP BY s.user_id, p.id
             ),
             routed AS (
-                SELECT m.user_id, m.job_posting_id,
+                SELECT m.user_id, m.job_posting_id, m.subscription_ids,
                        m.wants_instant
                            AND (SELECT count(DISTINCT n.created_at)
                                 FROM notification_log n
@@ -48,8 +49,8 @@ public class AlertMatcher {
                                   AND n.created_at >= :dayStart) < :instantPerDay AS instant
                 FROM matches m
             )
-            INSERT INTO notification_log (user_id, job_posting_id, status, delivery, send_after, created_at)
-            SELECT user_id, job_posting_id, 'PENDING',
+            INSERT INTO notification_log (user_id, job_posting_id, subscription_ids, status, delivery, send_after, created_at)
+            SELECT user_id, job_posting_id, subscription_ids, 'PENDING',
                    CASE WHEN instant THEN 'INSTANT' ELSE 'DIGEST' END,
                    CASE WHEN instant THEN CAST(:now AS TIMESTAMPTZ) ELSE CAST(:nextDigest AS TIMESTAMPTZ) END,
                    CAST(:now AS TIMESTAMPTZ)

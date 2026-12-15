@@ -10,6 +10,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,7 +26,7 @@ class ResendEmailSenderTest {
 
     private static final EmailProperties PROPERTIES = new EmailProperties("re_test_key", "JobTracker <onboarding@resend.dev>");
     private static final EmailMessage MESSAGE = new EmailMessage("ada@example.com", "New job: Engineer at Acme",
-            "<p>Engineer</p>", "Engineer", "alerts/1/abc");
+            "<p>Engineer</p>", "Engineer", Map.of(), "alerts/1/abc");
 
     private MockRestServiceServer server;
     private EmailSender sender;
@@ -52,6 +53,22 @@ class ResendEmailSenderTest {
                 .andRespond(withSuccess("{\"id\": \"49a3999c\"}", MediaType.APPLICATION_JSON));
 
         sender.send(MESSAGE);
+
+        server.verify();
+    }
+
+    @Test
+    void headersAreSentAlongWithTheEmail() {
+        EmailMessage message = new EmailMessage("ada@example.com", "New job", "<p>Engineer</p>", "Engineer",
+                Map.of("List-Unsubscribe", "<https://jobtracker.example/unsubscribe?token=abc>",
+                        "List-Unsubscribe-Post", "List-Unsubscribe=One-Click"), "alerts/1/abc");
+        server.expect(requestTo("https://api.resend.com/emails"))
+                .andExpect(content().json("""
+                        {"headers": {"List-Unsubscribe": "<https://jobtracker.example/unsubscribe?token=abc>",
+                                     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}}"""))
+                .andRespond(withSuccess("{\"id\": \"49a3999c\"}", MediaType.APPLICATION_JSON));
+
+        sender.send(message);
 
         server.verify();
     }

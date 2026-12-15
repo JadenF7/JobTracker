@@ -5,7 +5,11 @@
 [# th:each="job : ${jobs}"][(${job.title()})] at [(${job.company()})]
 [(${job.details()})]
 [(${job.url()})]
+Track this job: [(${job.trackUrl()})]
 
 [/][# th:if="${more > 0}"]And [(${more})] more on JobTracker: [(${jobsUrl})]
 
 [/]You're getting this because you saved a search on JobTracker.
+Edit your searches: [(${alertsUrl})]
+Unsubscribe from these searches: [(${unsubscribeUrl})]
+Stop all alerts: [(${unsubscribeAllUrl})]

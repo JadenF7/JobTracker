@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>JobTracker · Unsubscribe</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <h1>Unsubscribe</h1>
+
+    <th:block th:if="${state == 'confirm'}">
+        <p th:text="${searches.size() == 1} ? 'Stop emails for this saved search?' : |Stop emails for these ${searches.size()} saved searches?|">
+            Stop emails for this saved search?</p>
+        <ul>
+            <li th:each="search : ${searches}" th:text="${search.summary()}">Software · Entry or not stated</li>
+        </ul>
+        <form method="post" th:action="@{/unsubscribe}">
+            <input type="hidden" name="token" th:each="token : ${tokens}" th:value="${token}">
+            <button type="submit">Unsubscribe</button>
+        </form>
+        <p class="muted">The searches are deleted. You can save new ones from the jobs page at any time.</p>
+    </th:block>
+
+    <th:block th:if="${state == 'done'}">
+        <p th:if="${stopped == 1}">You're unsubscribed. That search won't email you again.</p>
+        <p th:unless="${stopped == 1}">You're unsubscribed. Those <span th:text="${stopped}">2</span> searches won't email you again.</p>
+        <p><a th:href="@{/alerts}">Manage your other searches</a></p>
+    </th:block>
+
+    <th:block th:if="${state == 'confirm-all'}">
+        <p>Stop all JobTracker alert emails?</p>
+        <p class="muted" th:if="${count > 0}" th:text="${count == 1} ? 'Your saved search will be deleted.' : |All ${count} of your saved searches will be deleted.|">
+            All 3 of your saved searches will be deleted.</p>
+        <p class="muted" th:if="${count == 0}">You have no saved searches left, so nothing will email you.</p>
+        <form method="post" th:action="@{/unsubscribe/all}">
+            <input type="hidden" name="token" th:value="${token}">
+            <button type="submit">Unsubscribe from everything</button>
+        </form>
+    </th:block>
+
+    <th:block th:if="${state == 'done-all'}">
+        <p>You're unsubscribed from all JobTracker alerts. Nothing will email you until you save a new search.</p>
+        <p><a th:href="@{/alerts}">Manage your searches</a></p>
+    </th:block>
+
+    <th:block th:if="${state == 'unknown'}">
+        <p>This unsubscribe link doesn't match any saved search. You may have unsubscribed already.</p>
+        <p><a th:href="@{/alerts}">Manage your searches</a></p>
+    </th:block>
+</main>
+</body>
+</html>

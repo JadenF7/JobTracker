@@ -2,6 +2,8 @@ package com.jobtracker.tracker;
 
 import com.jobtracker.accounts.SignedInUser;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.view.RedirectView;
@@ -13,6 +15,12 @@ class TrackController {
 
     TrackController(ApplicationService applications) {
         this.applications = applications;
+    }
+
+    @GetMapping("/applications/track")
+    String confirm(@RequestParam long jobId, SignedInUser user, Model model) {
+        model.addAttribute("preview", applications.previewTracking(user.id(), jobId));
+        return "track";
     }
 
     @PostMapping("/applications/track")
