@@ -26,7 +26,7 @@ final class SeniorityResolver {
     private static final String STEP = "(iii|ii|i|[123])";
 
     private static final Pattern INTERNSHIP = Pattern.compile("\\bintern(s|ship|ships)?\\b|\\bco-?op\\b|\\bstudent\\b");
-    private static final Pattern MEMBER_OF_STAFF = Pattern.compile("\\bmember\\s+of\\s+(the\\s+)?(\\w+\\s+)?staff\\b");
+    private static final Pattern MEMBER_OF_STAFF = Pattern.compile("\\b" + OccupationFinder.STAFF_MEMBERSHIP + "\\b");
     private static final Pattern WORD_RANGE = Pattern.compile(
             "\\b(" + RANGE_WORD + ")\\.?\\s*(?:/|\\+|&|\\bto\\b|\\bor\\b|\\band\\b)\\s*(" + RANGE_WORD + ")\\b");
     private static final Pattern LADDER = Pattern.compile(

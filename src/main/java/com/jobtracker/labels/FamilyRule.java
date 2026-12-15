@@ -1,8 +1,18 @@
 package com.jobtracker.labels;
 
 public enum FamilyRule {
-    EXCLUDED,
-    PATTERN,
+    NO_OCCUPATION,
+    TITLE_SIGNAL,
+    EXCLUDED_PHRASE,
+    NON_TECH_OCCUPATION,
+    NON_TECH_SPECIALTY,
+    HARDWARE_SPECIALTY,
+    MANAGEMENT,
+    SPECIALTY,
+    SOFTWARE_TITLE,
+    SOFTWARE_SPECIALTY,
     GENERIC_ENGINEER,
+    TEAM,
+    NO_TECH_SPECIALTY,
     NONE
 }

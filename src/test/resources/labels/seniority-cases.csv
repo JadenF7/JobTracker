@@ -71,3 +71,7 @@ Software Engineer (III),SENIOR,LADDER_NUMBER
 Software Engineer 2,MID,LADDER_NUMBER
 Software Engineer II - Payments,MID,LADDER_NUMBER
 "Software Engineer 3, Infrastructure",SENIOR,LADDER_NUMBER
+"Member of Data Science Staff",NOT_STATED,NONE
+"Senior Member of Technical Staff",SENIOR,EXPLICIT_WORD
+"Principal Member of Data Science Staff",STAFF_PLUS,EXPLICIT_WORD
+"Software Dev II",MID,LADDER_NUMBER

@@ -13,7 +13,8 @@ final class DevelopmentTitles {
     static final Path LABELS = Path.of("evaluation", "labels");
     private static final Path FIXTURES = Path.of("src", "test", "resources", "labels");
     private static final List<Path> TITLE_FIXTURES = List.of(
-            FIXTURES.resolve("titles.csv"), FIXTURES.resolve("seniority-cases.csv"));
+            FIXTURES.resolve("titles.csv"), FIXTURES.resolve("seniority-cases.csv"),
+            FIXTURES.resolve("family-cases.csv"));
     private static final Path DEVELOPMENT_TITLES = LABELS.resolve("development-titles.txt");
 
     private DevelopmentTitles() {

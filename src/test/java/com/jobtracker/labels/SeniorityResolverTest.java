@@ -27,7 +27,7 @@ class SeniorityResolverTest {
 
         assertThat(explanation.labels()).isEqualTo(classifier.classify(title));
         assertThat(explanation.summary())
-                .isEqualTo("family SOFTWARE by PATTERN \"software engineer\"; seniority SENIOR by EXPLICIT_WORD \"sr\"");
+                .isEqualTo("family SOFTWARE by SOFTWARE_TITLE \"sr. software engineer\"; seniority SENIOR by EXPLICIT_WORD \"sr\"");
     }
 
     @Test

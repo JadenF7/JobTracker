@@ -120,8 +120,19 @@ class LabelBackfillTest {
         assertThat(backfill.relabelOutdated()).isEqualTo(2);
         assertThat(backfill.relabelOutdated()).isZero();
 
-        assertThat(labels("1")).isEqualTo("SOFTWARE|SENIOR|2");
-        assertThat(labels("2")).isEqualTo("SOFTWARE|STAFF_PLUS|2");
+        assertThat(labels("1")).isEqualTo("SOFTWARE|SENIOR|" + TitleClassifier.CLASSIFIER_VERSION);
+        assertThat(labels("2")).isEqualTo("SOFTWARE|STAFF_PLUS|" + TitleClassifier.CLASSIFIER_VERSION);
+    }
+
+    @Test
+    void upgradesVersionTwoFamiliesByOccupation() {
+        insert("1", "Technical Recruiter, Software Engineering", "SOFTWARE", "NOT_STATED", 2);
+        insert("2", "Manager II, Software Engineering", "SOFTWARE", "NOT_STATED", 2);
+
+        assertThat(backfill.relabelOutdated()).isEqualTo(2);
+
+        assertThat(labels("1")).isEqualTo("OTHER|NOT_STATED|" + TitleClassifier.CLASSIFIER_VERSION);
+        assertThat(labels("2")).isEqualTo("ENGINEERING_MANAGEMENT|NOT_STATED|" + TitleClassifier.CLASSIFIER_VERSION);
     }
 
     @Test
