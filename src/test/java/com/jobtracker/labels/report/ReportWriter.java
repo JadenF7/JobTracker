@@ -49,7 +49,7 @@ final class ReportWriter {
 
     static String changesCsv(LabelComparison comparison, int candidateVersion) {
         StringBuilder csv = new StringBuilder("posting_id,company,title,stored_version,candidate_version,"
-                + "stored_family,new_family,stored_seniority,new_seniority,flags\n");
+                + "stored_family,new_family,stored_seniority,new_seniority,flags,reason\n");
         for (LabelChange change : comparison.changes()) {
             PostingRow posting = change.posting();
             csv.append(posting.id()).append(',')
@@ -61,7 +61,8 @@ final class ReportWriter {
                     .append(change.candidate().roleFamily()).append(',')
                     .append(posting.stored().seniority()).append(',')
                     .append(change.candidate().seniority()).append(',')
-                    .append(change.flags().stream().map(Enum::name).collect(Collectors.joining(" ")))
+                    .append(change.flags().stream().map(Enum::name).collect(Collectors.joining(" "))).append(',')
+                    .append(csv(change.reason()))
                     .append('\n');
         }
         return csv.toString();

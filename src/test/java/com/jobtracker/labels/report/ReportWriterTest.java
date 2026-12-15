@@ -1,6 +1,11 @@
 package com.jobtracker.labels.report;
 
+import com.jobtracker.labels.Explanation;
+import com.jobtracker.labels.FamilyDecision;
+import com.jobtracker.labels.FamilyRule;
 import com.jobtracker.labels.Labels;
+import com.jobtracker.labels.SeniorityDecision;
+import com.jobtracker.labels.SeniorityRule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -22,12 +27,15 @@ class ReportWriterTest {
 
     @Test
     void quotesTitlesThatContainCommasAndQuotes() {
-        LabelComparison comparison = LabelComparison.run(
+        LabelComparison comparison = LabelComparison.runExplained(
                 List.of(row(7, "Acme, Inc.", "Engineer, \"Core\" Team", OTHER, NOT_STATED)),
-                title -> new Labels(SOFTWARE, SENIOR));
+                title -> new Explanation(new FamilyDecision(SOFTWARE, FamilyRule.PATTERN, "engineer"),
+                        new SeniorityDecision(SENIOR, SeniorityRule.EXPLICIT_WORD, "senior")));
 
         assertThat(ReportWriter.changesCsv(comparison, 2)).endsWith(
-                "7,\"Acme, Inc.\",\"Engineer, \"\"Core\"\" Team\",1,2,OTHER,SOFTWARE,NOT_STATED,SENIOR,\n");
+                "7,\"Acme, Inc.\",\"Engineer, \"\"Core\"\" Team\",1,2,OTHER,SOFTWARE,NOT_STATED,SENIOR,,"
+                        + "\"family SOFTWARE by PATTERN \"\"engineer\"\"; seniority SENIOR by EXPLICIT_WORD "
+                        + "\"\"senior\"\"\"\n");
     }
 
     @Test
