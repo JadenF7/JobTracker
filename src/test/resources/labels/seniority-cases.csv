@@ -1,0 +1,73 @@
+title,seniority,rule
+"Software Engineer Intern, Senior Platform",INTERN,INTERNSHIP
+"Senior Co-op, Firmware",INTERN,INTERNSHIP
+"Senior/Staff Software Engineer, Search",SENIOR,WORD_RANGE
+"Staff + Senior Software Engineer, Inference",SENIOR,WORD_RANGE
+"Staff + Sr. Software Engineer, Cloud Inference",SENIOR,WORD_RANGE
+"Staff/Senior Staff Software Engineer, Agent Infrastructure",STAFF_PLUS,WORD_RANGE
+Staff/Sr. Staff Machine Learning Engineer,STAFF_PLUS,WORD_RANGE
+Principal/Staff Engineer,STAFF_PLUS,WORD_RANGE
+Intermediate to Staff Software Engineer,MID,WORD_RANGE
+Senior/Intermediate Software Engineer,MID,WORD_RANGE
+Junior/Mid Software Engineer,ENTRY,WORD_RANGE
+Senior/Junior Software Engineer,NOT_STATED,BROAD_RANGE
+Junior to Staff Software Engineer,NOT_STATED,BROAD_RANGE
+Senior Software Engineer I,SENIOR,EXPLICIT_WORD
+"Sr. Software Engineer I/II, Operational AI",SENIOR,EXPLICIT_WORD
+Senior Supplier Development Engineer I/II,SENIOR,EXPLICIT_WORD
+Senior Software Engineer II - Infrastructure,SENIOR,EXPLICIT_WORD
+Principal Software Engineer I - Snowhouse Foundation,STAFF_PLUS,EXPLICIT_WORD
+Principal Software Engineer 2 - OLTP,STAFF_PLUS,EXPLICIT_WORD
+"Senior Staff Software Engineer, Native Mobile",STAFF_PLUS,EXPLICIT_WORD
+"Staff Tech Lead, Payments",STAFF_PLUS,EXPLICIT_WORD
+Senior Machine Learning Engineer - PhD Early Career,SENIOR,EXPLICIT_WORD
+(New Grad) Account Development Representative II,ENTRY,EXPLICIT_WORD
+Senior Member of Technical Staff,SENIOR,EXPLICIT_WORD
+Principal Member of Technical Staff,STAFF_PLUS,EXPLICIT_WORD
+"Technical Fellow, Compilers",STAFF_PLUS,EXPLICIT_WORD
+Lead Software Engineer,SENIOR,EXPLICIT_WORD
+Software Engineer I/II,ENTRY,LADDER_RANGE
+Software Engineer I-II,ENTRY,LADDER_RANGE
+Software Engineer II/III,MID,LADDER_RANGE
+Software Engineer I,ENTRY,LADDER_NUMBER
+Software Engineer-II,MID,LADDER_NUMBER
+Software Engineer – II,MID,LADDER_NUMBER
+"Software Engineer III, Payments",SENIOR,LADDER_NUMBER
+Data Analyst 2,MID,LADDER_NUMBER
+SDE in Test I,ENTRY,LADDER_NUMBER
+Software Engineer in Test II,MID,LADDER_NUMBER
+Software Engineer I - 2027 Start Dates,ENTRY,LADDER_NUMBER
+"Software Engineer, AI/Infrastructure",NOT_STATED,NONE
+Sr. Software Engineer - Storage I/O,SENIOR,EXPLICIT_WORD
+Software Engineer - 2027,NOT_STATED,NONE
+"Software Engineer, 3D Graphics",NOT_STATED,NONE
+Software Engineer IV,NOT_STATED,NONE
+"Engineering Manager II, Database Platform",NOT_STATED,NONE
+"Member of Technical Staff, RL Team",NOT_STATED,NONE
+"Member of Product Staff, Foundation Models",NOT_STATED,NONE
+Machine Learning Fellow,NOT_STATED,NONE
+"Salesforce Developer, Lead to Cash",NOT_STATED,NONE
+Lead Generation Strategy and Operations,NOT_STATED,NONE
+"Software Engineer, Internal Tools",NOT_STATED,NONE
+Graduate/Senior Software Engineer,NOT_STATED,BROAD_RANGE
+New Grad / Mid-Level Engineer,ENTRY,WORD_RANGE
+Early Career or Senior Engineer,NOT_STATED,BROAD_RANGE
+Intermediate to Distinguished Engineer,MID,WORD_RANGE
+Junior / Technical Fellow,NOT_STATED,BROAD_RANGE
+Distinguished / Principal Engineer,STAFF_PLUS,WORD_RANGE
+Staff / Senior Staff Engineer,STAFF_PLUS,WORD_RANGE
+Forward Deployed Software Engineer (Associate to Principal),NOT_STATED,BROAD_RANGE
+Mid Market Software Engineer,NOT_STATED,NONE
+Associate Product Manager,NOT_STATED,NONE
+Software Engineer 3-5 Years Experience,NOT_STATED,NONE
+Software Engineer 2-3 Years Experience,NOT_STATED,NONE
+Software Engineer (1 Year Contract),NOT_STATED,NONE
+Software Engineer 1-Year Contract,NOT_STATED,NONE
+Software Engineer - 2 Years,NOT_STATED,NONE
+Software Engineer 2.0,NOT_STATED,NONE
+Software Engineer I/O Systems,NOT_STATED,NONE
+Software Engineer - 3+ Years Experience,NOT_STATED,NONE
+Software Engineer (III),SENIOR,LADDER_NUMBER
+Software Engineer 2,MID,LADDER_NUMBER
+Software Engineer II - Payments,MID,LADDER_NUMBER
+"Software Engineer 3, Infrastructure",SENIOR,LADDER_NUMBER

@@ -12,6 +12,8 @@ and only read from the database: the connection is opened read-only at the `REPE
 This writes `target/label-report/summary.md` and `target/label-report/changes.csv`. `mvn clean` deletes them, and that's fine because they're regenerated on every run.
 
 - The baseline is the labels already stored in the database, not a frozen v1 classifier. If the stored rows come from more than one classifier version, the summary shows a warning.
+- **Keep the baseline clean.** Starting the app with a new `CLASSIFIER_VERSION` runs the startup backfill, which relabels every older row. Run the comparison before you start the app on a branch with a version bump, or point the app at a disposable copy of the database. Syncs also relabel the postings they touch.
+- Each row of `changes.csv` has a `reason` column naming the rule that set each label and the words it matched, from `TitleClassifier.explain`.
 - **Audit** counts suspicious labels on every posting, whether its labels changed or not. It shows how many are resolved and how many are introduced, so a run with no flagged changes doesn't mean there are no errors.
 - **Flags** mark changes that are worth reviewing. A flag does not mean the new label is wrong.
 - **Search impact** runs the standard searches plus every saved search against the stored labels and the new ones. It doesn't simulate alerts: watermarks, digests, email caps and closed postings are all ignored. `SearchMatchingParityTest` keeps its matching in step with `AlertMatcher`.
@@ -42,3 +44,9 @@ Titles that have already shaped the rules are excluded in both modes. These are 
 Fill in `role_family` and `seniority` without looking at what the classifier says. Don't change rules to fix a held-out example: when a held-out case reveals a bug, add a similar title to the regression tests instead.
 
 The CSVs contain job titles exactly as the job boards published them. If you open one in a spreadsheet, import it as text so that a title starting with `=`, `+`, `-` or `@` isn't treated as a formula.
+
+## Keeping held-out data independent
+
+`DevelopmentTitles` collects every title used while building the classifier: `titles.csv`, `seniority-cases.csv` and `development-titles.txt`. The sampler excludes them, and `HeldOutIndependenceTest` fails if any `heldout-*.csv` shares a normalized title with them. Add new test cases to one of those files rather than inline in a test, so the check sees them.
+
+If a held-out title exposes a bug, write a different development example of the same problem instead of copying the held-out title, and note the finding. If a held-out row has to leave the sample, record why in its `.info.txt`.

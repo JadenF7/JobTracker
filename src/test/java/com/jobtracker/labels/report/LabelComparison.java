@@ -1,5 +1,6 @@
 package com.jobtracker.labels.report;
 
+import com.jobtracker.labels.Explanation;
 import com.jobtracker.labels.Labels;
 
 import java.time.Duration;
@@ -29,16 +30,31 @@ final class LabelComparison {
     }
 
     static LabelComparison run(List<PostingRow> postings, Function<String, Labels> classifier) {
+        return compare(postings, title -> new Candidate(classifier.apply(title), ""));
+    }
+
+    static LabelComparison runExplained(List<PostingRow> postings, Function<String, Explanation> classifier) {
+        return compare(postings, title -> {
+            Explanation explanation = classifier.apply(title);
+            return new Candidate(explanation.labels(), explanation.summary());
+        });
+    }
+
+    private static LabelComparison compare(List<PostingRow> postings, Function<String, Candidate> classifier) {
         Map<Long, Labels> candidates = new LinkedHashMap<>();
         List<LabelChange> changes = new ArrayList<>();
         for (PostingRow posting : postings) {
-            Labels candidate = classifier.apply(posting.title());
-            candidates.put(posting.id(), candidate);
-            if (!candidate.equals(posting.stored())) {
-                changes.add(new LabelChange(posting, candidate, Flag.of(posting.title(), posting.stored(), candidate)));
+            Candidate candidate = classifier.apply(posting.title());
+            candidates.put(posting.id(), candidate.labels());
+            if (!candidate.labels().equals(posting.stored())) {
+                changes.add(new LabelChange(posting, candidate.labels(),
+                        Flag.of(posting.title(), posting.stored(), candidate.labels()), candidate.reason()));
             }
         }
         return new LabelComparison(List.copyOf(postings), Map.copyOf(candidates), List.copyOf(changes));
+    }
+
+    private record Candidate(Labels labels, String reason) {
     }
 
     int compared() {

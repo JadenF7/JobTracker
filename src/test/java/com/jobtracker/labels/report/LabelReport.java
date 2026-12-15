@@ -18,9 +18,7 @@ import java.util.Locale;
 class LabelReport {
 
     private static final Path REPORT = Path.of("target", "label-report");
-    private static final Path LABELS = Path.of("evaluation", "labels");
-    private static final Path TITLES_CSV = Path.of("src", "test", "resources", "labels", "titles.csv");
-    private static final Path DEVELOPMENT_TITLES = LABELS.resolve("development-titles.txt");
+    private static final Path LABELS = DevelopmentTitles.LABELS;
 
     @Test
     @EnabledIfSystemProperty(named = "labelReport", matches = "compare")
@@ -34,7 +32,7 @@ class LabelReport {
             searches.addAll(PostingSource.savedSearches(connection));
             connection.rollback();
         }
-        LabelComparison comparison = LabelComparison.run(postings, classifier::classify);
+        LabelComparison comparison = LabelComparison.runExplained(postings, classifier::explain);
         ReportWriter.write(REPORT, comparison, comparison.impact(searches), TitleClassifier.CLASSIFIER_VERSION,
                 Instant.now());
         System.out.printf("Compared %d postings, %d changed. Report: %s%n",
@@ -49,7 +47,7 @@ class LabelReport {
         int size = intProperty("labelReport.size", 600);
         int perCompany = intProperty("labelReport.perCompany", 5);
         long seed = Long.parseLong(System.getProperty("labelReport.seed", "20261214"));
-        List<String> excluded = developmentTitles();
+        List<String> excluded = DevelopmentTitles.all();
 
         List<PostingRow> postings;
         try (Connection connection = connect()) {
@@ -72,21 +70,6 @@ class LabelReport {
                 "active postings: " + postings.size(),
                 "excluded development titles: " + excluded.size()));
         System.out.printf("Wrote %d postings to label. File: %s%n", sample.size(), file.toAbsolutePath());
-    }
-
-    private static List<String> developmentTitles() throws IOException {
-        List<String> titles = new ArrayList<>();
-        List<String> lines = Files.readAllLines(TITLES_CSV);
-        for (String line : lines.subList(1, lines.size())) {
-            if (!line.isBlank()) {
-                String title = line.substring(0, line.lastIndexOf(',', line.lastIndexOf(',') - 1));
-                titles.add(title.startsWith("\"") ? title.substring(1, title.length() - 1).replace("\"\"", "\"") : title);
-            }
-        }
-        if (Files.exists(DEVELOPMENT_TITLES)) {
-            Files.readAllLines(DEVELOPMENT_TITLES).stream().filter(line -> !line.isBlank()).forEach(titles::add);
-        }
-        return titles;
     }
 
     private static int intProperty(String name, int fallback) {
