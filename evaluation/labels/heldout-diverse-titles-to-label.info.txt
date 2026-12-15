@@ -1,11 +1,23 @@
-generated: 2026-12-15T20:38:08.691288Z
+generated: 2026-12-15T21:10:53.049077Z
 mode: DIVERSE_TITLES
 size: 600
 per company: 5
 seed: 20261214
 active postings: 32343
-excluded development titles: 1956
-replaced: redrawn with the same seed after seniority-cases.csv joined the development titles.
-  The first draw (2026-12-15T06:38:08Z, 1884 excluded titles) shared 598 rows with this one.
+excluded development titles: 2038
+replaced: redrawn with the same seed each time titles joined the development titles. Each draw differs from the one
+  before only by the rows listed.
+  Draw 1 (2026-12-15T06:38:08Z, 1884 excluded titles) to draw 2, after seniority-cases.csv joined.
   Removed: 33968 "Staff/Senior Staff Software Engineer, Agent Infrastructure", 751163 "Software Engineer II"
   Added: 2132045 "Sales Director, Growth (Mexico and Central America)", 696452 "Senior Backend Engineer"
+  Draw 2 to draw 3, after family-cases.csv joined and six titles seen in the classifier v3 family diff were added to
+  development-titles.txt.
+  Removed: 1575 "Vulnerability Defense Software Engineer, Cloudforce One", 739811 "Principal Kernel & Device Drivers Engineer",
+    728057 "Senior AI Applications Engineer, Finance", 3211 "Principal Java Engineer - Distributed Systems, Serverless - Elasticsearch",
+    727703 "Principal Security Operations Center Analyst", 723996 "Senior Engine Programmer, Verse Framework"
+  Added: 1509 "Software Engineer Intern (2027) - Austin, TX", 3371 "Senior Site Reliability Engineer (Hosted Infra)",
+    43538 "Engineering Manager, Privileged Access Management (PAM)  - India", 43570 "Data Science Internship",
+    727254 "Senior Engineering Manager, Agent and Partner Experiences", 722987 "Senior Business Development Manager, China"
+  Draw 3 to this draw, after two titles seen in the classifier v3 audit listing were added to development-titles.txt.
+  Removed: 724929 "Integration & Test - Mechanical Engineering Intern [Winter 2027]", 739824 "Runtime Engineer - New Grad"
+  Added: 710829 "Backend Software Engineer", 752403 "Software Engineer - Frontend Trading Application (C#/.NET)"

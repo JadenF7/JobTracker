@@ -29,12 +29,12 @@ class ReportWriterTest {
     void quotesTitlesThatContainCommasAndQuotes() {
         LabelComparison comparison = LabelComparison.runExplained(
                 List.of(row(7, "Acme, Inc.", "Engineer, \"Core\" Team", OTHER, NOT_STATED)),
-                title -> new Explanation(new FamilyDecision(SOFTWARE, FamilyRule.PATTERN, "engineer"),
+                title -> new Explanation(new FamilyDecision(SOFTWARE, FamilyRule.SOFTWARE_TITLE, "engineer"),
                         new SeniorityDecision(SENIOR, SeniorityRule.EXPLICIT_WORD, "senior")));
 
         assertThat(ReportWriter.changesCsv(comparison, 2)).endsWith(
                 "7,\"Acme, Inc.\",\"Engineer, \"\"Core\"\" Team\",1,2,OTHER,SOFTWARE,NOT_STATED,SENIOR,,"
-                        + "\"family SOFTWARE by PATTERN \"\"engineer\"\"; seniority SENIOR by EXPLICIT_WORD "
+                        + "\"family SOFTWARE by SOFTWARE_TITLE \"\"engineer\"\"; seniority SENIOR by EXPLICIT_WORD "
                         + "\"\"senior\"\"\"\n");
     }
 

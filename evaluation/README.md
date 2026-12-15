@@ -3,6 +3,8 @@
 Tools for checking a classifier change before it ships. They live in `src/test/java/com/jobtracker/labels/report`
 and only read from the database: the connection is opened read-only at the `REPEATABLE READ` isolation level, so every query sees the same snapshot.
 
+The rules themselves are described in [family-policy.md](family-policy.md) and [seniority-policy.md](seniority-policy.md).
+
 ## Compare stored labels with the current classifier
 
 ```bash
@@ -39,7 +41,7 @@ The sample is written to `evaluation/labels/heldout-<mode>-to-label.csv`, togeth
 - `RANDOM_POSTINGS` estimates accuracy across all active postings.
 - `DIVERSE_TITLES` favors variety instead, so its accuracy can't be reported as production accuracy.
 
-Titles that have already shaped the rules are excluded in both modes. These are the titles in `src/test/resources/labels/titles.csv` and in `evaluation/labels/development-titles.txt` (the audit findings and the classifier test cases). This means the sample measures how well the classifier handles titles it hasn't been tuned on. When you study a new title while working on the rules, add it to `development-titles.txt`.
+Titles that have already shaped the rules are excluded in both modes. These are the titles in the fixtures under `src/test/resources/labels` and in `evaluation/labels/development-titles.txt` (the audit findings and the classifier test cases). This means the sample measures how well the classifier handles titles it hasn't been tuned on. When you study a new title while working on the rules, add it to `development-titles.txt`.
 
 Fill in `role_family` and `seniority` without looking at what the classifier says. Don't change rules to fix a held-out example: when a held-out case reveals a bug, add a similar title to the regression tests instead.
 
@@ -47,6 +49,6 @@ The CSVs contain job titles exactly as the job boards published them. If you ope
 
 ## Keeping held-out data independent
 
-`DevelopmentTitles` collects every title used while building the classifier: `titles.csv`, `seniority-cases.csv` and `development-titles.txt`. The sampler excludes them, and `HeldOutIndependenceTest` fails if any `heldout-*.csv` shares a normalized title with them. Add new test cases to one of those files rather than inline in a test, so the check sees them.
+`DevelopmentTitles` collects every title used while building the classifier: `titles.csv`, `seniority-cases.csv`, `family-cases.csv` and `development-titles.txt`. The sampler excludes them, and `HeldOutIndependenceTest` fails if any `heldout-*.csv` shares a normalized title with them. Add new test cases to one of those files rather than inline in a test, so the check sees them.
 
 If a held-out title exposes a bug, write a different development example of the same problem instead of copying the held-out title, and note the finding. If a held-out row has to leave the sample, record why in its `.info.txt`.

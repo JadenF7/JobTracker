@@ -1,0 +1,97 @@
+title,family,rule
+"Software Engineer, Recruiting Platform",SOFTWARE,SOFTWARE_TITLE
+"Technical Recruiter, Software Engineering",OTHER,NON_TECH_OCCUPATION
+"Developer Advocate",OTHER,NON_TECH_OCCUPATION
+"Executive Assistant to Head of Engineering",OTHER,NON_TECH_OCCUPATION
+"Software Engineer, Data Engineering",SOFTWARE,SOFTWARE_TITLE
+"Product Engineer",OTHER,NO_TECH_SPECIALTY
+"Backend Product Engineer",SOFTWARE,SOFTWARE_SPECIALTY
+"Sales Engineer",OTHER,NON_TECH_SPECIALTY
+"Solutions Engineer, Enterprise",OTHER,NON_TECH_SPECIALTY
+"Developer Relations Engineer",OTHER,EXCLUDED_PHRASE
+"Data Center Engineer",OTHER,EXCLUDED_PHRASE
+"Curriculum Developer",OTHER,NON_TECH_SPECIALTY
+"Senior Developer, Payments",SOFTWARE,SOFTWARE_TITLE
+"Quantitative Developer Intern",SOFTWARE,SOFTWARE_SPECIALTY
+"Senior Software Development Engineer in Test",SOFTWARE,SOFTWARE_TITLE
+"SDET Manager",ENGINEERING_MANAGEMENT,MANAGEMENT
+"Engineering Manager, Payments",ENGINEERING_MANAGEMENT,MANAGEMENT
+"Manager II, Software Engineering",ENGINEERING_MANAGEMENT,MANAGEMENT
+"Sr Mgr, Software Engineering",ENGINEERING_MANAGEMENT,MANAGEMENT
+"Manager, Forward Deployed Engineering",ENGINEERING_MANAGEMENT,MANAGEMENT
+"Director of Engineering",ENGINEERING_MANAGEMENT,MANAGEMENT
+"Head of Software",ENGINEERING_MANAGEMENT,MANAGEMENT
+"Mechanical Engineering Manager",OTHER,HARDWARE_SPECIALTY
+"Manager, Recruiting - Engineering",OTHER,NON_TECH_SPECIALTY
+"Product Marketing Manager, Machine Learning",OTHER,NON_TECH_SPECIALTY
+"Machine Learning Engineer, Ranking",AI_ML,SPECIALTY
+"Applied Scientist, Search",AI_ML,SPECIALTY
+"AI Researcher",AI_ML,SPECIALTY
+"Model Engineer, RL",AI_ML,TEAM
+"AI Automation Investment Analyst",OTHER,NO_TECH_SPECIALTY
+"Data Engineer",DATA,SPECIALTY
+"Data Scientist II, Applied ML",DATA,SPECIALTY
+"Analytics Engineer",DATA,SPECIALTY
+"Financial Analyst, AI",OTHER,NO_TECH_SPECIALTY
+"Site Reliability Engineer",INFRASTRUCTURE,SPECIALTY
+"Platform Engineer",INFRASTRUCTURE,SPECIALTY
+"Developer Experience Engineer",INFRASTRUCTURE,SPECIALTY
+"Security Engineer, Detection",SECURITY,SPECIALTY
+"Cybersecurity Engineer",SECURITY,SPECIALTY
+"Threat Researcher",SECURITY,SPECIALTY
+"Security GRC Analyst",OTHER,NO_TECH_SPECIALTY
+"Security Analyst, Compliance",OTHER,NON_TECH_SPECIALTY
+"Director, Physical Security",OTHER,NO_TECH_SPECIALTY
+"Staff Software Engineer, Security",SOFTWARE,SOFTWARE_TITLE
+"Software Engineer, Security Engineering",SECURITY,TEAM
+"Member of Technical Staff (Cybersecurity Solutions Architect)",OTHER,NON_TECH_OCCUPATION
+"Senior Software Engineer, Ledger",SOFTWARE,SOFTWARE_TITLE
+"SWE Fellow",SOFTWARE,SOFTWARE_TITLE
+"Staff Engineer",SOFTWARE,GENERIC_ENGINEER
+"New Graduate Engineer, Software",SOFTWARE,GENERIC_ENGINEER
+"New Graduate Engineer",OTHER,NO_TECH_SPECIALTY
+"Electrical Engineer",OTHER,HARDWARE_SPECIALTY
+"Sr. Engineer, Battery Test and Validation",OTHER,HARDWARE_SPECIALTY
+"Kernel Engineer",SOFTWARE,SOFTWARE_SPECIALTY
+"Senior C++ Engineer, Low Latency",SOFTWARE,SOFTWARE_SPECIALTY
+"Gameplay Programmer",SOFTWARE,SOFTWARE_TITLE
+"Senior NC Programmer",OTHER,NO_TECH_SPECIALTY
+"Member of Technical Staff",SOFTWARE,SOFTWARE_TITLE
+"Member of Design Staff",OTHER,NO_TECH_SPECIALTY
+"Tech Lead, Web Development - Full Stack",SOFTWARE,SOFTWARE_SPECIALTY
+"Compliance Tech Lead",OTHER,NON_TECH_SPECIALTY
+"Intern, Embedded Software, Summer 2027",SOFTWARE,SOFTWARE_SPECIALTY
+"Motion Graphics Art Intern",OTHER,NON_TECH_SPECIALTY
+"PhD Intern, Software Engineer - Interaction Design",SOFTWARE,SOFTWARE_SPECIALTY
+"Staff Software Engineering, Backend",SOFTWARE,TITLE_SIGNAL
+"Penetration Tester",SECURITY,SPECIALTY
+"Enterprise Account Executive, Fintech",OTHER,NON_TECH_OCCUPATION
+"Recruiting Coordinator",OTHER,NON_TECH_OCCUPATION
+"Office Manager",OTHER,NO_TECH_SPECIALTY
+"Manager, Marketing Operations - Ad Tech Lead",OTHER,NON_TECH_SPECIALTY
+"People Research Scientist, Recruiting",OTHER,NON_TECH_SPECIALTY
+"Senior UX Researcher, Payments",OTHER,NON_TECH_SPECIALTY
+"Runtime Engineer, Inference",SOFTWARE,SOFTWARE_SPECIALTY
+"Data Scientist, Marketing",DATA,SPECIALTY
+"Member of Technical Staff, Agent Code",SOFTWARE,SOFTWARE_TITLE
+"Member of Technical Staff, AI Agents Team",SOFTWARE,SOFTWARE_TITLE
+"Member of Technical Staff, Assistant Platform",SOFTWARE,SOFTWARE_TITLE
+"Member of Technical Staff, Partner Integrations",SOFTWARE,SOFTWARE_TITLE
+"Staff Software Engineer, Fullstack (Account Management)",SOFTWARE,SOFTWARE_TITLE
+"Forward Deployed Engineer (Professional Services Consultant)",OTHER,NON_TECH_OCCUPATION
+"Member of Data Science Staff",DATA,SPECIALTY
+"Member of Data Staff (Data Scientist)",DATA,SPECIALTY
+"Member of Product Staff, Foundation Models",OTHER,NO_TECH_SPECIALTY
+"Test Automation Engineer",SOFTWARE,SOFTWARE_SPECIALTY
+"Backend Test Engineer",SOFTWARE,SOFTWARE_SPECIALTY
+"Mobile Test Engineer",SOFTWARE,SOFTWARE_SPECIALTY
+"Firmware Test Engineer",SOFTWARE,SOFTWARE_SPECIALTY
+"Electrical Test Engineer",OTHER,HARDWARE_SPECIALTY
+"Frontend Chip Design Engineer",OTHER,HARDWARE_SPECIALTY
+"Senior Systems Engineer - Developer Tooling",INFRASTRUCTURE,TEAM
+"Software Dev II",SOFTWARE,SOFTWARE_TITLE
+"Engineer in Manufacturing",OTHER,HARDWARE_SPECIALTY
+"Engineer for Mechanical Systems",OTHER,HARDWARE_SPECIALTY
+"Machine Learning Recruiting Lead",OTHER,NON_TECH_SPECIALTY
+"Partnerships Lead, AI",OTHER,NON_TECH_SPECIALTY
+"Team Lead, ARC Software Engineering Team",SOFTWARE,SOFTWARE_SPECIALTY
