@@ -1,0 +1,7 @@
+generated: 2026-12-15T06:38:08.209252Z
+mode: DIVERSE_TITLES
+size: 600
+per company: 5
+seed: 20261214
+active postings: 32343
+excluded development titles: 1884
