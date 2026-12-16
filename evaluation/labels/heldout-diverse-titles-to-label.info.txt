@@ -21,3 +21,10 @@ replaced: redrawn with the same seed each time titles joined the development tit
   Draw 3 to this draw, after two titles seen in the classifier v3 audit listing were added to development-titles.txt.
   Removed: 724929 "Integration & Test - Mechanical Engineering Intern [Winter 2027]", 739824 "Runtime Engineer - New Grad"
   Added: 710829 "Backend Software Engineer", 752403 "Software Engineer - Frontend Trading Application (C#/.NET)"
+label_source: Claude (Claude Code), who also wrote the classifier rules, so the labels are not independent of them. A 60-row spot check by Jaden is in spot-check-60-to-label.csv.
+labels_version: 2
+labeled: 2026-12-15, from company and title only, following evaluation/family-policy.md and
+  evaluation/seniority-policy.md, before running the classifier on any row.
+label history: every change to a label after version 1 is in heldout-diverse-titles-label-changes.csv, with the reason
+  and whether it was made after seeing a score. Undo those rows to get version 1. Disagreements still being decided are
+  in heldout-diverse-titles-disputes.csv; their labels stay as they are until they are decided.

@@ -174,7 +174,7 @@ final class ReportWriter {
         return text.replace("|", "\\|").replace("\n", " ");
     }
 
-    private static String csv(String text) {
+    static String csv(String text) {
         if (text == null) {
             return "";
         }
