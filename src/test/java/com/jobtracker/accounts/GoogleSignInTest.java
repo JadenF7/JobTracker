@@ -34,7 +34,7 @@ class GoogleSignInTest {
     @BeforeEach
     void setUp() {
         jdbc.sql("TRUNCATE users RESTART IDENTITY CASCADE").update();
-        signIn = new GoogleSignIn(request -> new DefaultOidcUser(List.of(), request.getIdToken()), users);
+        signIn = signIn(new AccessProperties(false, List.of()));
     }
 
     @Test
@@ -61,6 +61,43 @@ class GoogleSignInTest {
                 .isInstanceOf(OAuth2AuthenticationException.class);
 
         assertThat(repository.count()).isZero();
+    }
+
+    @Test
+    void inviteOnlyAdmitsListedTestersWhateverTheCase() {
+        GoogleSignIn inviteOnly = signIn(new AccessProperties(true, List.of(" Ada@Example.com ", "grace@example.com")));
+
+        inviteOnly.loadUser(request("google-123", "ada@example.COM", "Ada Lovelace", true));
+
+        assertThat(repository.findByGoogleSubject("google-123")).isPresent();
+    }
+
+    @Test
+    void inviteOnlyRefusesEveryoneElseWithoutStoringThem() {
+        GoogleSignIn inviteOnly = signIn(new AccessProperties(true, List.of("ada@example.com")));
+
+        assertThatThrownBy(() -> inviteOnly.loadUser(request("google-9", "mallory@example.com", "Mallory", true)))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class,
+                        e -> assertThat(e.getError().getErrorCode()).isEqualTo("not_invited"));
+        assertThatThrownBy(() -> inviteOnly.loadUser(request("google-10", "ada@example.com", "Not Ada", false)))
+                .isInstanceOf(OAuth2AuthenticationException.class);
+        assertThatThrownBy(() -> inviteOnly.loadUser(request("google-11", "ada@example.com", "No Claim")))
+                .isInstanceOf(OAuth2AuthenticationException.class);
+
+        assertThat(repository.count()).isZero();
+    }
+
+    private GoogleSignIn signIn(AccessProperties access) {
+        return new GoogleSignIn(request -> new DefaultOidcUser(List.of(), request.getIdToken()), users, access);
+    }
+
+    private static OidcUserRequest request(String subject, String email, String name, boolean verified) {
+        OidcUserRequest request = request(subject, email, name);
+        OidcIdToken token = OidcIdToken.withTokenValue("id-token")
+                .claims(claims -> claims.putAll(request.getIdToken().getClaims()))
+                .claim("email_verified", verified)
+                .build();
+        return new OidcUserRequest(request.getClientRegistration(), request.getAccessToken(), token);
     }
 
     private static OidcUserRequest request(String subject, String email, String name) {

@@ -1,1 +1,2 @@
 org.springframework.context.ApplicationListener=com.jobtracker.common.StartupConfigurationCheck
+org.springframework.boot.EnvironmentPostProcessor=com.jobtracker.common.DatabaseUrl

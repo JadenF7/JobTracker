@@ -34,6 +34,9 @@ jobtracker:
       retry-after: 10m
       max-attempts: 3
       pause-between-emails: 200ms
+  access:
+    invite-only: ${JOBTRACKER_INVITE_ONLY:false}
+    allowed-emails: ${JOBTRACKER_ALLOWED_EMAILS:}
   base-url: ${JOBTRACKER_BASE_URL:}
   email:
     resend-api-key: ${RESEND_API_KEY:}

@@ -22,10 +22,12 @@ class AccountController {
             DateTimeFormatter.ofPattern("MMM d, yyyy").withZone(ZoneId.systemDefault());
 
     private final UserService users;
+    private final AccessProperties access;
     private final LogoutHandler signOut = new SecurityContextLogoutHandler();
 
-    AccountController(UserService users) {
+    AccountController(UserService users, AccessProperties access) {
         this.users = users;
+        this.access = access;
     }
 
     @GetMapping("/account")
@@ -56,6 +58,6 @@ class AccountController {
         users.delete(user.id());
         signOut.logout(request, response, authentication);
         redirect.addFlashAttribute("accountDeleted", true);
-        return "redirect:/";
+        return access.inviteOnly() ? "redirect:/welcome" : "redirect:/";
     }
 }

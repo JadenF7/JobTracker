@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: jobtracker
+    runtime: docker
+    plan: 0.5c-512mb
+    region: ohio
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /readyz
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jobtracker-db
+          property: connectionString
+      - key: JOBTRACKER_BASE_URL
+        sync: false
+      - key: JOBTRACKER_EMAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: JOBTRACKER_ALLOWED_EMAILS
+        sync: false
+
+databases:
+  - name: jobtracker-db
+    plan: 0.1c-256mb
+    diskSizeGB: 5
+    region: ohio
+    databaseName: jobtracker
+    user: jobtracker
+    postgresMajorVersion: "17"
+    ipAllowList: []

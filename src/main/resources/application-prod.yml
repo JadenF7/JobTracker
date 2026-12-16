@@ -1,5 +1,9 @@
 server:
+  port: ${PORT:8080}
   forward-headers-strategy: native
+  tomcat:
+    threads:
+      max: 40
   servlet:
     session:
       cookie:
@@ -9,3 +13,7 @@ spring:
   docker:
     compose:
       enabled: false
+
+jobtracker:
+  access:
+    invite-only: ${JOBTRACKER_INVITE_ONLY:true}

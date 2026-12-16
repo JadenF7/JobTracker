@@ -14,15 +14,17 @@ class GoogleSignIn implements OAuth2UserService<OidcUserRequest, OidcUser> {
 
     private final OAuth2UserService<OidcUserRequest, OidcUser> google;
     private final UserService users;
+    private final AccessProperties access;
 
     @Autowired
-    GoogleSignIn(UserService users) {
-        this(new OidcUserService(), users);
+    GoogleSignIn(UserService users, AccessProperties access) {
+        this(new OidcUserService(), users, access);
     }
 
-    GoogleSignIn(OAuth2UserService<OidcUserRequest, OidcUser> google, UserService users) {
+    GoogleSignIn(OAuth2UserService<OidcUserRequest, OidcUser> google, UserService users, AccessProperties access) {
         this.google = google;
         this.users = users;
+        this.access = access;
     }
 
     @Override
@@ -31,6 +33,10 @@ class GoogleSignIn implements OAuth2UserService<OidcUserRequest, OidcUser> {
         if (user.getEmail() == null || user.getEmail().isBlank()) {
             throw new OAuth2AuthenticationException(new OAuth2Error("missing_email"),
                     "Google did not share an email address");
+        }
+        if (!access.admits(user.getEmail(), user.getEmailVerified())) {
+            throw new OAuth2AuthenticationException(new OAuth2Error(SignInFailureHandler.NOT_INVITED),
+                    "This Google account is not on the tester list");
         }
         users.recordSignIn(user.getSubject(), user.getEmail(), user.getFullName());
         return user;

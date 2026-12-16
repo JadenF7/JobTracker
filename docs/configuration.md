@@ -55,6 +55,7 @@ Copy `.env.example` to `jobtracker.env` and fill it in. Git and the Docker build
 
 | Variable | Example | Purpose |
 |---|---|---|
+| `DATABASE_URL` | `postgresql://jobtracker:secret@db.example.com:5432/jobtracker` | Production database. Render sets this for you. Alternatively set the three `SPRING_DATASOURCE_*` variables below, which win if both are present |
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://db.example.com:5432/jobtracker` | Production database, in JDBC form, without credentials |
 | `SPRING_DATASOURCE_USERNAME` | `jobtracker` | Database user |
 | `SPRING_DATASOURCE_PASSWORD` | | Database password |
@@ -63,6 +64,33 @@ Copy `.env.example` to `jobtracker.env` and fill it in. Git and the Docker build
 | `JOBTRACKER_BASE_URL` | `https://jobtracker.example.com` | The address users open. Used in email links. Must be https |
 | `JOBTRACKER_EMAIL_FROM` | `JobTracker <alerts@example.com>` | Alert sender, on a domain verified in Resend before deploying |
 | `RESEND_API_KEY` | | Sends alert emails |
+| `JOBTRACKER_ALLOWED_EMAILS` | `you@gmail.com,friend@gmail.com` | Google addresses allowed to sign in while the app is invite-only |
+
+Optional:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `JOBTRACKER_INVITE_ONLY` | `true` in production, `false` elsewhere | When true, only `JOBTRACKER_ALLOWED_EMAILS` can sign in and every page except the ones below needs sign-in |
+| `PORT` | `8080` | Port the app listens on in production |
+
+## Invite-only access
+
+While JobTracker is in private testing, production runs invite-only:
+
+- Anonymous visitors land on `/welcome`, which explains that the app is invite-only and offers Google sign-in.
+- Google sign-in succeeds only for a verified address on `JOBTRACKER_ALLOWED_EMAILS`, compared without regard to case.
+  Anyone else returns to `/welcome` with an explanation, and no account is created for them.
+- `/welcome`, `/livez`, `/readyz`, `/js/**`, `/error` and the unsubscribe links stay open, so every alert email can be
+  unsubscribed from without signing in.
+- Removing an address takes effect at the next sign-in. Sessions live in memory, and changing an environment variable on
+  Render redeploys the app, so in practice everyone signs in again.
+- Removing an address doesn't stop that person's alert emails. [deploy.md](deploy.md#removing-a-tester) shows how to
+  delete their saved searches too.
+- Every listed entry must be a full email address, or production refuses to start. The message counts the bad entries
+  without printing them.
+
+Set `JOBTRACKER_INVITE_ONLY=false` for the public launch. Starting production invite-only with an empty list fails with a
+message naming the variable.
 
 The `prod` profile also:
 
