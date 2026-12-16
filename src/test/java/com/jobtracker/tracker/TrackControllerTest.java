@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
@@ -66,6 +67,34 @@ class TrackControllerTest {
                 .andExpect(redirectedUrl("/?level=ENTRY&remote=true"));
 
         assertThat(applications.trackedPostings(ada)).containsOnlyKeys(posting);
+    }
+
+    @Test
+    void theJobsPageCanTrackInPlaceAndGetsTheApplicationLink() throws Exception {
+        String first = mvc.perform(post("/applications/track").with(asAda()).with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .param("jobId", String.valueOf(posting))
+                        .param("returnTo", "/?after=1_1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String again = mvc.perform(post("/applications/track").with(asAda()).with(csrf())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .param("jobId", String.valueOf(posting)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        long id = applications.trackedPostings(ada).get(posting);
+        assertThat(first).isEqualTo(again)
+                .isEqualTo("{\"applicationId\":" + id + ",\"url\":\"/applications/" + id + "\"}");
+    }
+
+    @Test
+    void trackingInPlaceStillNeedsTheCsrfToken() throws Exception {
+        mvc.perform(post("/applications/track").with(asAda()).accept(MediaType.APPLICATION_JSON)
+                        .param("jobId", String.valueOf(posting)))
+                .andExpect(status().isForbidden());
+
+        assertThat(applications.trackedPostings(ada)).isEmpty();
     }
 
     @Test

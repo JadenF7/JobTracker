@@ -8,10 +8,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -197,12 +204,168 @@ class JobControllerTest {
                 .doesNotContain("Senior Engineer", "Backend Engineer", "Last Month&#39;s New Grad Role");
     }
 
+    @Test
+    void pagesThroughEveryMatchingJobExactlyOnceEvenWhenTheyShareATimestamp() throws Exception {
+        bulk("same", 120, "SOFTWARE", "2026-12-01T12:00:00Z");
+
+        List<String> seen = new ArrayList<>();
+        List<Integer> pageSizes = new ArrayList<>();
+        String url = "/";
+        while (url != null) {
+            String html = page(url);
+            assertThat(html).contains("120 matching jobs");
+            List<String> titles = titles(html);
+            pageSizes.add(titles.size());
+            seen.addAll(titles);
+            url = nextUrl(html);
+        }
+
+        assertThat(pageSizes).containsExactly(50, 50, 20);
+        assertThat(seen).hasSize(120).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void jobsAddedWhileBrowsingDoNotShiftLaterPages() throws Exception {
+        bulk("old", 60, "SOFTWARE", "2026-12-01T12:00:00Z");
+        String first = page("/");
+
+        bulk("new", 5, "SOFTWARE", "2026-12-02T12:00:00Z");
+        String second = page(nextUrl(first));
+
+        assertThat(titles(second)).hasSize(10).allMatch(title -> title.startsWith("old"));
+        assertThat(nextUrl(second)).isNull();
+        assertThat(second).contains("65 matching jobs", "Showing older jobs", "Back to the newest");
+    }
+
+    @Test
+    void theNextPageKeepsTheFiltersAndTheCountFollowsThem() throws Exception {
+        bulk("software", 70, "SOFTWARE", "2026-12-01T12:00:00Z");
+        bulk("data", 60, "DATA", "2026-12-01T13:00:00Z");
+
+        String first = page("/?role=DATA&excludeUnstated=false");
+        String next = nextUrl(first);
+
+        assertThat(first).contains("60 matching jobs", "<span id=\"loaded\">50</span> loaded");
+        assertThat(next).contains("role=DATA", "excludeUnstated=false", "after=");
+        assertThat(titles(page(next))).hasSize(10).allMatch(title -> title.startsWith("data"));
+    }
+
+    @Test
+    void oneMatchIsCountedInTheSingular() throws Exception {
+        insertPosting("1", "Only Role", null, false, "1 hour", true);
+
+        assertThat(page("/")).contains("1 matching job<").doesNotContain("id=\"load-more\"");
+    }
+
+    @Test
+    void aCursorPastTheLastJobSaysThereAreNoMore() throws Exception {
+        insertPosting("1", "Only Role", null, false, "1 hour", true);
+
+        assertThat(page("/?after=1_1")).contains("No more jobs match", "Back to the newest jobs",
+                        "id=\"matching-count\">1 matching job<")
+                .doesNotContain("Only Role", "No jobs yet");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/?after=abc", "/?after=1_", "/?after=_1", "/?after=-5_1", "/?after=1_2_3",
+            "/?after=99999999999999999999_1", "/?after=9999999999999999999_1", "/?after=1_0", "/?after=0000_000"})
+    void aBrokenPageLinkIsABadRequest(String url) throws Exception {
+        mvc.perform(get(url)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void exactlyOneFullPageHasNoLoadMore() throws Exception {
+        bulk("job", 50, "SOFTWARE", "2026-12-01T12:00:00Z");
+
+        String html = page("/");
+
+        assertThat(titles(html)).hasSize(50);
+        assertThat(nextUrl(html)).isNull();
+    }
+
+    @Test
+    void oneJobPastAFullPageGetsItsOwnPage() throws Exception {
+        bulk("job", 51, "SOFTWARE", "2026-12-01T12:00:00Z");
+
+        String first = page("/");
+        String second = page(nextUrl(first));
+
+        assertThat(titles(first)).hasSize(50);
+        assertThat(titles(second)).hasSize(1).doesNotContainAnyElementsOf(titles(first));
+        assertThat(nextUrl(second)).isNull();
+    }
+
+    @Test
+    void severalRolesAndLevelsSurviveEveryPage() throws Exception {
+        bulk("software", 40, "SOFTWARE", "2026-12-01T12:00:00Z");
+        bulk("data", 40, "DATA", "2026-12-01T13:00:00Z");
+        bulk("security", 40, "SECURITY", "2026-12-01T14:00:00Z");
+
+        String next = nextUrl(page("/?role=SOFTWARE&role=DATA&level=ENTRY&level=INTERN"));
+
+        assertThat(next).contains("role=SOFTWARE", "role=DATA", "level=ENTRY", "level=INTERN");
+        assertThat(titles(page(next))).hasSize(30).noneMatch(title -> title.startsWith("security"));
+    }
+
+    @Test
+    void everyRowCarriesItsJobIdSoTheScriptCanSkipRepeats() throws Exception {
+        bulk("job", 3, "SOFTWARE", "2026-12-01T12:00:00Z");
+
+        assertThat(DATA_JOB_ID.matcher(page("/")).results().count()).isEqualTo(3);
+    }
+
+    @Test
+    void laterPagesKeepTheTrackButtonsForSignedInUsers() throws Exception {
+        bulk("job", 60, "SOFTWARE", "2026-12-01T12:00:00Z");
+        String first = mvc.perform(get("/").with(signedIn())).andReturn().getResponse().getContentAsString();
+
+        String second = mvc.perform(get(nextUrl(first)).with(signedIn())).andReturn().getResponse().getContentAsString();
+
+        assertThat(second).contains("data-track");
+        assertThat(TRACK_FORM.matcher(second).results().count()).isEqualTo(10);
+        assertThat(second).contains("name=\"returnTo\" value=\"/?after=");
+    }
+
+    @Test
+    void theJobsPageScriptIsPublic() throws Exception {
+        mvc.perform(get("/js/jobs.js")).andExpect(status().isOk());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/?role=PIRATE", "/?role=software", "/?role=OTHER", "/?level=JUNIOR", "/?remote=maybe",
             "/?postedWithin=0", "/?postedWithin=-3", "/?postedWithin=366", "/?postedWithin=week",
             "/?postedWithin=1.5"})
     void unknownFilterValueIsABadRequest(String url) throws Exception {
         mvc.perform(get(url)).andExpect(status().isBadRequest());
+    }
+
+    private static final Pattern TITLE = Pattern.compile("rel=\"noopener noreferrer\">([^<]+)</a>");
+    private static final Pattern DATA_JOB_ID = Pattern.compile("<tr data-job-id=\"\\d+\">");
+    private static final Pattern TRACK_FORM = Pattern.compile("<form[^>]*data-track");
+    private static final Pattern NEXT = Pattern.compile("id=\"load-more\"[^>]*href=\"([^\"]+)\"");
+
+    private static RequestPostProcessor signedIn() {
+        return oidcLogin().idToken(token -> token.subject("google-ada").claim("name", "Ada"));
+    }
+
+    private static List<String> titles(String html) {
+        return TITLE.matcher(html).results().map(match -> match.group(1)).toList();
+    }
+
+    private static String nextUrl(String html) {
+        Matcher matcher = NEXT.matcher(html);
+        return matcher.find() ? matcher.group(1).replace("&amp;", "&") : null;
+    }
+
+    private void bulk(String prefix, int count, String roleFamily, String sortedAt) {
+        jdbc.sql("""
+                        INSERT INTO job_postings (company_id, external_id, title, url, first_seen_at, active,
+                                                  role_family, seniority, classifier_version)
+                        SELECT ?, ? || g, ? || ' ' || g, 'https://example.com/jobs/' || ? || g, ?::timestamptz, TRUE,
+                               ?, 'NOT_STATED', 1
+                        FROM generate_series(1, ?) g""")
+                .params(acme, prefix, prefix, prefix, sortedAt, roleFamily, count)
+                .update();
     }
 
     private String page(String url) throws Exception {
