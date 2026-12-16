@@ -17,4 +17,21 @@ record GreenhouseResponse(List<Job> jobs) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Location(String name) {
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Offices(List<Office> offices) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Office(long id, String name, String location, @JsonProperty("parent_id") Long parentId,
+                  List<Department> departments) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Department(List<JobRef> jobs) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record JobRef(long id) {
+    }
 }

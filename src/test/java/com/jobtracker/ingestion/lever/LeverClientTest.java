@@ -1,6 +1,10 @@
 package com.jobtracker.ingestion.lever;
 
 import com.jobtracker.ingestion.FetchedJob;
+import com.jobtracker.locations.LocationResolution;
+import com.jobtracker.locations.LocationResolver;
+import com.jobtracker.locations.ResolvedLocation;
+import com.jobtracker.locations.WorkplaceType;
 import com.jobtracker.jobs.Company;
 import com.jobtracker.jobs.Source;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,8 +19,10 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -44,7 +50,9 @@ class LeverClientTest {
         server.expect(requestTo(ACME_JOBS))
                 .andRespond(withSuccess(new ClassPathResource("lever/jobs.json"), MediaType.APPLICATION_JSON));
 
-        assertThat(client.fetchJobs(acme)).containsExactly(
+        List<FetchedJob> jobs = client.fetchJobs(acme);
+
+        assertThat(jobs).usingRecursiveFieldByFieldElementComparatorIgnoringFields("provider").containsExactly(
                 new FetchedJob("0ccbe620-a3ef-41d1-a5c4-68e56b3c91d0", "American Tech Fellowship",
                         "North America", true,
                         "https://jobs.lever.co/palantir/0ccbe620-a3ef-41d1-a5c4-68e56b3c91d0",
@@ -65,9 +73,24 @@ class LeverClientTest {
     }
 
     @Test
+    void passesCountryAndEveryLocationOnToTheLocationResolver() {
+        server.expect(requestTo(ACME_JOBS))
+                .andRespond(withSuccess(new ClassPathResource("lever/jobs.json"), MediaType.APPLICATION_JSON));
+
+        List<FetchedJob> jobs = client.fetchJobs(acme);
+        LocationResolution berlin = LocationResolver.resolve(jobs.get(1).location(), jobs.get(1).provider());
+        LocationResolution twoCities = LocationResolver.resolve(jobs.get(2).location(), jobs.get(2).provider());
+
+        assertThat(berlin.locations()).extracting(ResolvedLocation::countryCode, ResolvedLocation::city)
+                .containsExactly(tuple("DE", "Berlin"));
+        assertThat(berlin.workplace()).isEqualTo(WorkplaceType.ON_SITE);
+        assertThat(twoCities.locations()).extracting(ResolvedLocation::regionCode).containsExactly("NY", "CA");
+    }
+
+    @Test
     void unspecifiedWorkplaceTypeFallsBackToLocationText() {
         var posting = new LeverResponse.Posting("id-1", "Engineer",
-                new LeverResponse.Categories("Remote, US"), "unspecified", "https://example.com/1", null);
+                new LeverResponse.Categories("Remote, US", null), "unspecified", "https://example.com/1", null, null);
 
         assertThat(LeverClient.toFetchedJob(posting).remote()).isTrue();
     }
@@ -115,7 +138,8 @@ class LeverClientTest {
         server.expect(requestTo(BASE_URL + "/veeva/fe7921e2-83a4-45ea-a217-68958446d4b8"))
                 .andRespond(withSuccess(new ClassPathResource("lever/job.json"), MediaType.APPLICATION_JSON));
 
-        assertThat(client.fetchJob("veeva", "fe7921e2-83a4-45ea-a217-68958446d4b8")).contains(
+        assertThat(client.fetchJob("veeva", "fe7921e2-83a4-45ea-a217-68958446d4b8")).get()
+                .usingRecursiveComparison().ignoringFields("provider").isEqualTo(
                 new FetchedJob("fe7921e2-83a4-45ea-a217-68958446d4b8",
                         "Associate Consultant - Agentic CRM Implementation (Entry-Level)", "United Kingdom - London",
                         false, "https://jobs.lever.co/veeva/fe7921e2-83a4-45ea-a217-68958446d4b8",

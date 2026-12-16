@@ -2,6 +2,10 @@ package com.jobtracker.ingestion.ashby;
 
 import com.jobtracker.ingestion.FetchedBoard;
 import com.jobtracker.ingestion.FetchedJob;
+import com.jobtracker.locations.LocationResolution;
+import com.jobtracker.locations.LocationResolver;
+import com.jobtracker.locations.ResolvedLocation;
+import com.jobtracker.locations.WorkplaceType;
 import com.jobtracker.jobs.Company;
 import com.jobtracker.jobs.Source;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,8 +20,10 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -46,7 +52,9 @@ class AshbyClientTest {
         server.expect(requestTo(ACME_JOBS))
                 .andRespond(withSuccess(new ClassPathResource("ashby/jobs.json"), MediaType.APPLICATION_JSON));
 
-        assertThat(client.fetchJobs(acme)).containsExactly(
+        List<FetchedJob> jobs = client.fetchJobs(acme);
+
+        assertThat(jobs).usingRecursiveFieldByFieldElementComparatorIgnoringFields("provider").containsExactly(
                 new FetchedJob("c414f15f-60c4-40b5-a896-d2ad6c7f4415", "Senior Technical Program Manager - Security",
                         "US - Remote", true, OPENAI_JOB + "c414f15f-60c4-40b5-a896-d2ad6c7f4415",
                         Instant.parse("2026-06-25T17:30:54.205Z")),
@@ -63,8 +71,23 @@ class AshbyClientTest {
     }
 
     @Test
+    void passesEveryAddressOnToTheLocationResolver() {
+        server.expect(requestTo(ACME_JOBS))
+                .andRespond(withSuccess(new ClassPathResource("ashby/jobs.json"), MediaType.APPLICATION_JSON));
+
+        FetchedJob remote = client.fetchJobs(acme).getFirst();
+        LocationResolution resolution = LocationResolver.resolve(remote.location(), remote.provider());
+
+        assertThat(remote.provider().addresses()).hasSize(4);
+        assertThat(resolution.locations()).extracting(ResolvedLocation::countryCode, ResolvedLocation::regionCode)
+                .containsExactly(tuple("US", "NY"), tuple("US", "WA"), tuple("US", "DC"));
+        assertThat(resolution.workplace()).isEqualTo(WorkplaceType.REMOTE);
+    }
+
+    @Test
     void missingWorkplaceTypeFallsBackToLocationText() {
-        var job = new AshbyResponse.Job("id-1", "Engineer", "Remote - US", "https://example.com/1", null, null, null);
+        var job = new AshbyResponse.Job("id-1", "Engineer", "Remote - US", "https://example.com/1", null, null, null,
+                null, null);
 
         assertThat(AshbyClient.toFetchedJob(job).remote()).isTrue();
     }
@@ -140,7 +163,8 @@ class AshbyClientTest {
         server.expect(requestTo(ACME_JOBS))
                 .andRespond(withSuccess(new ClassPathResource("ashby/jobs.json"), MediaType.APPLICATION_JSON));
 
-        assertThat(client.fetchJob("acme", "FC5BBC77-A30C-4E7A-9ACC-8A2E748545B4")).contains(
+        assertThat(client.fetchJob("acme", "FC5BBC77-A30C-4E7A-9ACC-8A2E748545B4")).get()
+                .usingRecursiveComparison().ignoringFields("provider").isEqualTo(
                 new FetchedJob("fc5bbc77-a30c-4e7a-9acc-8a2e748545b4", "Data Engineer", "San Francisco", false,
                         OPENAI_JOB + "fc5bbc77-a30c-4e7a-9acc-8a2e748545b4", Instant.parse("2023-09-26T22:34:48.884Z")));
     }

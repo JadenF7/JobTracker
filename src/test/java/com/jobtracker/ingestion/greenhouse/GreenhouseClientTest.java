@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,6 +27,16 @@ class GreenhouseClientTest {
 
     private static final String BASE_URL = "https://boards-api.greenhouse.io/v1/boards";
     private static final String ACME_JOBS = BASE_URL + "/acme/jobs";
+    private static final String ACME_OFFICES = BASE_URL + "/acme/offices";
+    private static final String OFFICES = """
+            {"offices": [
+              {"id": 1, "name": "EMEA", "location": "", "parent_id": null, "departments": []},
+              {"id": 2, "name": "Netherlands", "location": "Netherlands", "parent_id": 1, "departments": []},
+              {"id": 3, "name": "Amsterdam", "location": "", "parent_id": 2,
+               "departments": [{"jobs": [{"id": 8153017}]}]},
+              {"id": 4, "name": "Munich, Germany", "location": "DE", "parent_id": null,
+               "departments": [{"jobs": [{"id": 8337323}]}]}
+            ]}""";
 
     private final Company acme = new Company("Acme", Source.GREENHOUSE, "acme");
 
@@ -43,8 +54,13 @@ class GreenhouseClientTest {
     void mapsASavedRealResponse() {
         server.expect(requestTo(ACME_JOBS))
                 .andRespond(withSuccess(new ClassPathResource("greenhouse/jobs.json"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ACME_OFFICES)).andRespond(withSuccess(OFFICES, MediaType.APPLICATION_JSON));
 
-        assertThat(client.fetchJobs(acme)).containsExactly(
+        List<FetchedJob> jobs = client.fetchJobs(acme);
+
+        assertThat(jobs).extracting(job -> job.provider().officeNames()).containsExactly(
+                List.of("Amsterdam, Netherlands, EMEA"), List.of(), List.of("Munich, Germany, DE"));
+        assertThat(jobs).usingRecursiveFieldByFieldElementComparatorIgnoringFields("provider").containsExactly(
                 new FetchedJob("8153017", "Account Executive, Mid-Market (DACH)", "Amsterdam, Netherlands",
                         false, "https://job-boards.greenhouse.io/reddit/jobs/8153017",
                         Instant.parse("2026-10-07T09:26:26Z")),
@@ -61,8 +77,20 @@ class GreenhouseClientTest {
     void emptyBoardReturnsEmptyList() {
         server.expect(requestTo(ACME_JOBS))
                 .andRespond(withSuccess("{\"jobs\": [], \"meta\": {\"total\": 0}}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ACME_OFFICES)).andRespond(withSuccess("{\"offices\": []}", MediaType.APPLICATION_JSON));
 
         assertThat(client.fetchJobs(acme)).isEmpty();
+    }
+
+    @Test
+    void aFailedOfficeRequestStillReturnsTheJobs() {
+        server.expect(requestTo(ACME_JOBS))
+                .andRespond(withSuccess(new ClassPathResource("greenhouse/jobs.json"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ACME_OFFICES)).andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        assertThat(client.fetchJobs(acme)).hasSize(3).allSatisfy(job ->
+                assertThat(job.provider().officesUnavailable()).isTrue());
+        server.verify();
     }
 
     @Test

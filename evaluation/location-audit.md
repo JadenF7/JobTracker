@@ -113,3 +113,40 @@ Measured with the real resolver on a fresh snapshot:
 - **Correctness:** a random sample of 200 postings, checked by hand: at least 95% have the right country, and every US posting with a state has the right state.
 - **Wrong nationwide:** none of the checked postings is marked nationwide when its text restricts it, and no posting is nationwide on provider data alone.
 - **Multi-location:** every place a provider lists is stored as its own row.
+
+## PR 29: the resolver and its coverage
+
+`com.jobtracker.locations.LocationResolver` turns a posting's location text plus what its job board sends into one
+row per place in `job_posting_locations` (country, region, city, raw text, source), a `workplace_type`, and a
+`remote_scope` for remote jobs. Lever and Ashby data come first; Greenhouse text comes first and its office tree
+fills in only when the text names no country. A sync rewrites a posting's rows only when its resolution changes,
+and on startup `LocationBackfill` resolves older rows from their text; the next sync adds the board data.
+Bump `LocationResolver.VERSION` whenever the rules change so existing rows are resolved again.
+
+Measure stored results against the gate (read-only):
+
+```
+./mvnw -q test -Dtest=LocationReport -DlocationReport=coverage
+```
+
+It writes `target/location-report/coverage.md` and `hand-check.csv`, a seeded sample of 200 postings with blank
+`country_ok`, `state_ok` and `nationwide_ok` columns for a person to fill in.
+
+Latest run, on a copy of the 2026-12-16 data after one sync: country 99.4%, US state or explicitly nationwide 97.3%,
+remote with unknown scope 0.5%. All three coverage checks pass. Of 5,246 postings that list several places, 92.1%
+have every place resolved; `location-partial.csv` lists what the rest leave out (mostly street addresses, company
+names and Lucid's numeric region codes). The hand check is still to do.
+
+Coverage is not correctness: a posting placed in the wrong state still counts as covered. The review of the first
+sample found Washington, D.C. read as Washington state, "Remote - Canada: Select locations" placed in the US through
+Greenhouse offices, and multi-city postings losing cities missing from the table. All three are fixed and tested, but
+only the hand check measures how many such errors remain.
+
+Two behaviours to know:
+
+- When Greenhouse's office request fails, a posting whose text names no place keeps the places it already has,
+  instead of losing them until the next good sync.
+- A remote segment that names only a country ("Remote, US") makes the posting nationwide even when another segment
+  names an office city.
+
+That run's report, sample and unresolved list are committed as `location-coverage.md`, `location-hand-check.csv` and `location-partial.csv`.
