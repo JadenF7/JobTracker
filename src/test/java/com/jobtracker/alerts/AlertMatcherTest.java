@@ -15,6 +15,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.LocalTime;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -88,6 +90,40 @@ class AlertMatcherTest {
         assertThat(searchesFor(ada, engineer)).containsExactly(software, softwareOrData);
         assertThat(searchesFor(ada, analyst)).containsExactly(softwareOrData);
         assertThat(searchesFor(grace, engineer)).containsExactly(gracesSearch);
+    }
+
+    @Test
+    void searchesMatchedInDifferentBatchesStillShareOneRowAndInstantWins() {
+        long daily = subscribe(ada, new SavedSearch(Set.of(RoleFamily.SOFTWARE), Set.of(), true, List.of(), List.of(),
+                false, AlertFrequency.DAILY));
+        long gracesSearch = subscribe(grace, search(Set.of(RoleFamily.SOFTWARE)));
+        long instant = subscribe(ada, search(Set.of(RoleFamily.SOFTWARE)));
+        long engineer = posting("Engineer", RoleFamily.SOFTWARE, Seniority.ENTRY, null, false, 1);
+        AlertMatcher oneSearchAtATime = new AlertMatcher(jdbc, Clock.systemUTC(),
+                new AlertMatchingProperties(10, LocalTime.of(13, 0))).searchesPerQuery(1);
+
+        assertThat(oneSearchAtATime.match().queued()).isEqualTo(2);
+
+        assertThat(searchesFor(ada, engineer)).containsExactly(daily, instant);
+        assertThat(searchesFor(grace, engineer)).containsExactly(gracesSearch);
+        assertThat(jdbc.sql("SELECT delivery FROM notification_log WHERE user_id = ?").param(ada)
+                .query(String.class).single()).isEqualTo("INSTANT");
+        assertThat(storedWatermark()).isEqualTo(WATERMARK.plusSeconds(60));
+    }
+
+    @Test
+    void manySavedSearchesAreMatchedInBoundedQueries() {
+        for (int i = 0; i < AlertMatcher.SEARCHES_PER_QUERY * 2 + 5; i++) {
+            subscribe(i % 2 == 0 ? ada : grace, search(Set.of(i % 3 == 0 ? RoleFamily.DATA : RoleFamily.SOFTWARE)));
+        }
+        long engineer = posting("Engineer", RoleFamily.SOFTWARE, Seniority.ENTRY, null, false, 1);
+        long analyst = posting("Analyst", RoleFamily.DATA, Seniority.ENTRY, null, false, 2);
+
+        assertThat(matcher.match().queued()).isEqualTo(4);
+
+        assertThat(searchesFor(ada, engineer).size() + searchesFor(grace, engineer).size()
+                + searchesFor(ada, analyst).size() + searchesFor(grace, analyst).size())
+                .isEqualTo(AlertMatcher.SEARCHES_PER_QUERY * 2 + 5);
     }
 
     @Test
