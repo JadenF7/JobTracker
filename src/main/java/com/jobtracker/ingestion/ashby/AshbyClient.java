@@ -1,5 +1,6 @@
 package com.jobtracker.ingestion.ashby;
 
+import com.jobtracker.ingestion.FetchedBoard;
 import com.jobtracker.ingestion.FetchedJob;
 import com.jobtracker.ingestion.JobSource;
 import com.jobtracker.jobs.Company;
@@ -30,26 +31,41 @@ public class AshbyClient implements JobSource {
 
     @Override
     public List<FetchedJob> fetchJobs(Company company) {
-        AshbyResponse response = restClient.get()
-                .uri("/{board}", company.getBoardSlug())
-                .retrieve()
-                .body(AshbyResponse.class);
+        return fetchBoard(company).jobs();
+    }
 
-        if (response == null || response.jobs() == null) {
-            throw new RestClientException("Ashby returned no job list for " + company.getBoardSlug());
-        }
-        return response.jobs().stream().map(AshbyClient::toFetchedJob).toList();
+    @Override
+    public FetchedBoard fetchBoard(Company company) {
+        List<AshbyResponse.Job> all = allJobs(company.getBoardSlug());
+        List<FetchedJob> listed = all.stream()
+                .filter(AshbyResponse.Job::listed)
+                .map(AshbyClient::toFetchedJob)
+                .toList();
+        return new FetchedBoard(listed, all.size());
     }
 
     @Override
     public Optional<FetchedJob> fetchJob(String boardSlug, String externalId) {
         try {
-            return fetchJobs(new Company(boardSlug, Source.ASHBY, boardSlug)).stream()
-                    .filter(job -> job.externalId().equalsIgnoreCase(externalId))
-                    .findFirst();
+            return allJobs(boardSlug).stream()
+                    .filter(job -> job.id().equalsIgnoreCase(externalId))
+                    .findFirst()
+                    .map(AshbyClient::toFetchedJob);
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();
         }
+    }
+
+    private List<AshbyResponse.Job> allJobs(String boardSlug) {
+        AshbyResponse response = restClient.get()
+                .uri("/{board}", boardSlug)
+                .retrieve()
+                .body(AshbyResponse.class);
+
+        if (response == null || response.jobs() == null) {
+            throw new RestClientException("Ashby returned no job list for " + boardSlug);
+        }
+        return response.jobs();
     }
 
     static FetchedJob toFetchedJob(AshbyResponse.Job job) {

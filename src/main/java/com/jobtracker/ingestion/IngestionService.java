@@ -66,9 +66,10 @@ public class IngestionService {
         String board = company.getBoardSlug();
 
         try {
-            List<FetchedJob> jobs = source.fetchJobs(company);
+            FetchedBoard fetched = source.fetchBoard(company);
+            List<FetchedJob> jobs = fetched.jobs();
 
-            if (jobs.isEmpty() && company.getLastJobCount() != null && company.getLastJobCount() > 0) {
+            if (fetched.providerSentNothing() && company.getLastJobCount() != null && company.getLastJobCount() > 0) {
                 // An empty board after a non-empty run is usually a glitch. wait for a second empty run.
                 companies.updateLastJobCount(company.getId(), 0);
                 log.warn("{} listed 0 jobs (last run: {}); closing nothing until a second empty run",

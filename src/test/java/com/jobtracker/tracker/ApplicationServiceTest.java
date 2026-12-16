@@ -7,8 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,6 +29,8 @@ class ApplicationServiceTest {
     private UserService users;
     @Autowired
     private JdbcClient jdbc;
+    @Autowired
+    private PlatformTransactionManager transactions;
 
     private long ada;
     private long bob;
@@ -155,6 +162,60 @@ class ApplicationServiceTest {
 
         service.updateNotes(ada, id, "   ");
         assertThat(service.get(ada, id).notes()).isNull();
+    }
+
+    @Test
+    void savingNotesDuringAStatusChangeKeepsTheNewStatus() throws Exception {
+        long id = service.track(ada, posting);
+        CountDownLatch statusChanged = new CountDownLatch(1);
+        CountDownLatch commitStatus = new CountDownLatch(1);
+
+        CompletableFuture<Void> statusChange = CompletableFuture.runAsync(() -> new TransactionTemplate(transactions)
+                .executeWithoutResult(status -> {
+                    service.changeStatus(ada, id, ApplicationStatus.APPLIED);
+                    statusChanged.countDown();
+                    await(commitStatus);
+                }));
+        CompletableFuture<Void> notes;
+        try {
+            await(statusChanged);
+            notes = CompletableFuture.runAsync(() -> service.updateNotes(ada, id, "Applied online"));
+            awaitASessionBlockedOnALock();
+        } finally {
+            commitStatus.countDown();
+        }
+        statusChange.get(10, TimeUnit.SECONDS);
+        notes.get(10, TimeUnit.SECONDS);
+
+        ApplicationView application = service.get(ada, id);
+        assertThat(application.status()).isEqualTo(ApplicationStatus.APPLIED);
+        assertThat(application.appliedAt()).isNotNull();
+        assertThat(application.notes()).isEqualTo("Applied online");
+        assertThat(history(id)).containsExactly("null -> SAVED", "SAVED -> APPLIED");
+    }
+
+    private void awaitASessionBlockedOnALock() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            long blocked = jdbc.sql("""
+                            SELECT count(*) FROM pg_stat_activity
+                            WHERE datname = current_database() AND wait_event_type = 'Lock'""")
+                    .query(Long.class).single();
+            if (blocked > 0) {
+                return;
+            }
+            Thread.sleep(10);
+        }
+        throw new AssertionError("The notes update never waited for the status change's lock");
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

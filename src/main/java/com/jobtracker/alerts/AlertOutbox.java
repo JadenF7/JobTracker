@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Component
 class AlertOutbox {
@@ -47,6 +49,11 @@ class AlertOutbox {
                 .param("now", Timestamp.from(now))
                 .update();
 
+        Optional<UUID> batch = batch(userId, now);
+        if (batch.isEmpty()) {
+            return new DueAlerts(userId, null, null, null, List.of(), List.of(), null);
+        }
+
         List<DueRow> rows = jdbc.sql("""
                         SELECT n.id, p.id AS job_posting_id, p.title, c.name AS company, p.seniority, p.location, p.remote, p.url,
                                coalesce(p.posted_at, p.first_seen_at) AS posted_at, n.delivery, u.email, u.unsubscribe_token AS user_token,
@@ -55,10 +62,10 @@ class AlertOutbox {
                         JOIN users u ON u.id = n.user_id
                         JOIN job_postings p ON p.id = n.job_posting_id
                         JOIN companies c ON c.id = p.company_id
-                        WHERE n.user_id = :userId AND n.status = 'PENDING' AND n.send_after <= :now
+                        WHERE n.user_id = :userId AND n.status = 'PENDING' AND n.batch_key = :batch
                         ORDER BY coalesce(p.posted_at, p.first_seen_at) DESC, n.id""")
                 .param("userId", userId)
-                .param("now", Timestamp.from(now))
+                .param("batch", batch.get())
                 .query((rs, row) -> new DueRow(rs.getString("email"), rs.getString("user_name"), rs.getString("user_token"),
                         new DueAlert(rs.getLong("id"), rs.getLong("job_posting_id"), rs.getString("title"), rs.getString("company"),
                                 Seniority.valueOf(rs.getString("seniority")), rs.getString("location"),
@@ -67,21 +74,43 @@ class AlertOutbox {
                 .list();
 
         if (rows.isEmpty()) {
-            return new DueAlerts(userId, null, null, List.of(), List.of(), null);
+            return new DueAlerts(userId, null, null, null, List.of(), List.of(), null);
         }
 
         List<String> unsubscribeTokens = jdbc.sql("""
                         SELECT DISTINCT s.unsubscribe_token
                         FROM notification_log n
                         JOIN alert_subscriptions s ON s.user_id = n.user_id AND s.id = ANY (n.subscription_ids)
-                        WHERE n.user_id = :userId AND n.status = 'PENDING' AND n.send_after <= :now
+                        WHERE n.user_id = :userId AND n.status = 'PENDING' AND n.batch_key = :batch
                         ORDER BY s.unsubscribe_token""")
                 .param("userId", userId)
-                .param("now", Timestamp.from(now))
+                .param("batch", batch.get())
                 .query(String.class).list();
 
-        return new DueAlerts(userId, rows.getFirst().email(), rows.getFirst().name(),
+        return new DueAlerts(userId, batch.get(), rows.getFirst().email(), rows.getFirst().name(),
                 rows.stream().map(DueRow::alert).toList(), unsubscribeTokens, rows.getFirst().unsubscribeAllToken());
+    }
+
+    private Optional<UUID> batch(long userId, Instant now) {
+        Optional<UUID> retry = jdbc.sql("""
+                        SELECT batch_key FROM notification_log
+                        WHERE user_id = :userId AND status = 'PENDING' AND send_after <= :now AND batch_key IS NOT NULL
+                        ORDER BY id LIMIT 1""")
+                .param("userId", userId)
+                .param("now", Timestamp.from(now))
+                .query(UUID.class).optional();
+        if (retry.isPresent()) {
+            return retry;
+        }
+        UUID fresh = UUID.randomUUID();
+        int claimed = jdbc.sql("""
+                        UPDATE notification_log SET batch_key = :batch
+                        WHERE user_id = :userId AND status = 'PENDING' AND send_after <= :now AND batch_key IS NULL""")
+                .param("batch", fresh)
+                .param("userId", userId)
+                .param("now", Timestamp.from(now))
+                .update();
+        return claimed == 0 ? Optional.empty() : Optional.of(fresh);
     }
 
     @Transactional

@@ -28,6 +28,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -47,6 +48,8 @@ class LinkControllerTest {
     private JdbcClient jdbc;
     @MockitoBean
     private PageFetcher pages;
+    @Autowired
+    private LinkLookupLimiter limiter;
 
     private MockMvc mvc;
     private long ada;
@@ -55,6 +58,7 @@ class LinkControllerTest {
     void setUp() {
         jdbc.sql("TRUNCATE users, job_postings, companies RESTART IDENTITY CASCADE").update();
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        limiter.clear();
         ada = users.recordSignIn("google-ada", "ada@example.com", "Ada").getId();
     }
 
@@ -143,6 +147,21 @@ class LinkControllerTest {
         mvc.perform(post("/applications").with(asAda()).with(csrf())
                         .param("url", LINK).param("company", " ").param("title", "Engineer"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void tooManyLookupsAreRefusedWithoutFetchingAnything() throws Exception {
+        for (int i = 0; i < LinkLookupLimiter.LOOKUPS; i++) {
+            limiter.tryAcquire(ada);
+        }
+
+        String html = mvc.perform(post("/applications/new").with(asAda()).with(csrf()).param("url", LINK))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "600"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("Try again in 10 minutes.", "value=\"" + LINK + "\"");
+        verify(pages, never()).fetch(any());
     }
 
     private RequestPostProcessor asAda() {

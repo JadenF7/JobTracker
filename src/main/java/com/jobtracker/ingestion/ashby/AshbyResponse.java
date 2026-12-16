@@ -9,6 +9,10 @@ import java.util.List;
 record AshbyResponse(List<Job> jobs) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Job(String id, String title, String location, String jobUrl, String workplaceType,
-               Instant publishedAt) {
+               Instant publishedAt, Boolean isListed) {
+
+        boolean listed() {
+            return !Boolean.FALSE.equals(isListed);
+        }
     }
 }

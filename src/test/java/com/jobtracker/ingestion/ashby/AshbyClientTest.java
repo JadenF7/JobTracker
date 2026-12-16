@@ -1,5 +1,6 @@
 package com.jobtracker.ingestion.ashby;
 
+import com.jobtracker.ingestion.FetchedBoard;
 import com.jobtracker.ingestion.FetchedJob;
 import com.jobtracker.jobs.Company;
 import com.jobtracker.jobs.Source;
@@ -63,9 +64,39 @@ class AshbyClientTest {
 
     @Test
     void missingWorkplaceTypeFallsBackToLocationText() {
-        var job = new AshbyResponse.Job("id-1", "Engineer", "Remote - US", "https://example.com/1", null, null);
+        var job = new AshbyResponse.Job("id-1", "Engineer", "Remote - US", "https://example.com/1", null, null, null);
 
         assertThat(AshbyClient.toFetchedJob(job).remote()).isTrue();
+    }
+
+    @Test
+    void boardIngestionSkipsUnlistedJobsButDirectLinksStillFindThem() {
+        String board = """
+                {"jobs": [
+                  {"id": "listed", "title": "Backend Engineer", "jobUrl": "https://jobs.ashbyhq.com/acme/listed", "isListed": true},
+                  {"id": "unlisted", "title": "Confidential Engineer", "jobUrl": "https://jobs.ashbyhq.com/acme/unlisted", "isListed": false},
+                  {"id": "unstated", "title": "Data Engineer", "jobUrl": "https://jobs.ashbyhq.com/acme/unstated"}
+                ]}""";
+        server.expect(requestTo(ACME_JOBS)).andRespond(withSuccess(board, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ACME_JOBS)).andRespond(withSuccess(board, MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchJobs(acme)).extracting(FetchedJob::externalId).containsExactly("listed", "unstated");
+        assertThat(client.fetchJob("acme", "unlisted")).map(FetchedJob::title).contains("Confidential Engineer");
+        server.verify();
+    }
+
+    @Test
+    void aBoardOfOnlyUnlistedJobsSaysTheProviderStillSentThem() {
+        server.expect(requestTo(ACME_JOBS)).andRespond(withSuccess("""
+                {"jobs": [
+                  {"id": "a", "title": "Engineer", "jobUrl": "https://jobs.ashbyhq.com/acme/a", "isListed": false},
+                  {"id": "b", "title": "Designer", "jobUrl": "https://jobs.ashbyhq.com/acme/b", "isListed": false}
+                ]}""", MediaType.APPLICATION_JSON));
+
+        FetchedBoard board = client.fetchBoard(acme);
+
+        assertThat(board.jobs()).isEmpty();
+        assertThat(board.returned()).isEqualTo(2);
     }
 
     @Test

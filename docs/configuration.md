@@ -75,3 +75,24 @@ The `prod` profile also:
 
 `/livez` and `/readyz` are served on the main port, so a platform can check them without reaching the management
 port. The management server stays on `127.0.0.1:8081` unless `MANAGEMENT_ADDRESS` and `MANAGEMENT_PORT` say otherwise.
+
+## Database connections
+
+Ingestion and the alert sender each hold a Postgres session-level advisory lock while they run, so two instances never
+run the same job at once, for example during a rolling deploy. The lock lives on one pooled connection for the whole
+job.
+
+- Connect directly or through a session-mode pooler. A transaction-mode pooler, such as PgBouncer in transaction mode,
+  hands each statement to a different server session and breaks these locks.
+- Each running job uses one connection for its whole run, so the pool needs room for both jobs plus web requests.
+- If releasing a lock fails, JobTracker evicts that connection from the pool so Postgres ends the session and frees the
+  lock. It logs this as an error.
+
+## Email delivery
+
+Every alert email is a batch of alerts with a stored batch ID, and its Resend idempotency key is built from that ID.
+A retry resends exactly the same batch under the same key, so Resend delivers it once. Alerts that become due during a
+retry wait for the next run, about a minute later.
+
+Resend remembers idempotency keys for 24 hours. If JobTracker is down for longer than that in the middle of a retry,
+the retry can deliver a batch a second time. Delivery is at least once, not exactly once.

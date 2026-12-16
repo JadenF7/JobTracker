@@ -1,5 +1,6 @@
 package com.jobtracker.ingestion;
 
+import com.jobtracker.common.ExclusiveJobs;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -9,14 +10,16 @@ import org.springframework.stereotype.Component;
 class IngestionScheduler {
 
     private final IngestionService ingestionService;
+    private final ExclusiveJobs exclusive;
 
-    IngestionScheduler(IngestionService ingestionService) {
+    IngestionScheduler(IngestionService ingestionService, ExclusiveJobs exclusive) {
         this.ingestionService = ingestionService;
+        this.exclusive = exclusive;
     }
 
     @Scheduled(initialDelayString = "${jobtracker.ingestion.initial-delay}",
             fixedDelayString = "${jobtracker.ingestion.interval}")
     void run() {
-        ingestionService.syncAll();
+        exclusive.runAlone("ingestion", ingestionService::syncAll);
     }
 }
