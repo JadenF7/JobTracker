@@ -77,8 +77,11 @@ class AlertsEndToEndTest {
         String boardWithNewJob = board.replaceFirst("\"jobs\": \\[", "\"jobs\": [" + NEW_JOB);
         RestClient.Builder greenhouse = RestClient.builder().baseUrl(BOARDS);
         MockRestServiceServer server = MockRestServiceServer.bindTo(greenhouse).build();
+        String noOffices = "{\"offices\": []}";
         server.expect(requestTo(BOARDS + "/reddit/jobs")).andRespond(withSuccess(board, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BOARDS + "/reddit/offices")).andRespond(withSuccess(noOffices, MediaType.APPLICATION_JSON));
         server.expect(requestTo(BOARDS + "/reddit/jobs")).andRespond(withSuccess(boardWithNewJob, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BOARDS + "/reddit/offices")).andRespond(withSuccess(noOffices, MediaType.APPLICATION_JSON));
         IngestionService sync = TestIngestion.service(context, new GreenhouseClient(greenhouse.build()));
 
         List<EmailMessage> inbox = new ArrayList<>();

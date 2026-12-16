@@ -4,6 +4,7 @@ import com.jobtracker.ingestion.FetchedJob;
 import com.jobtracker.ingestion.JobSource;
 import com.jobtracker.jobs.Company;
 import com.jobtracker.jobs.Source;
+import com.jobtracker.locations.ProviderData;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -58,9 +59,14 @@ public class LeverClient implements JobSource {
 
     static FetchedJob toFetchedJob(LeverResponse.Posting posting) {
         String location = posting.categories() == null ? null : blankToNull(posting.categories().location());
+        List<String> all = posting.categories() == null || posting.categories().allLocations() == null
+                || posting.categories().allLocations().isEmpty()
+                ? (location == null ? List.of() : List.of(location))
+                : posting.categories().allLocations().stream().filter(l -> l != null && !l.isBlank()).toList();
         return new FetchedJob(posting.id(), posting.title().strip(), location,
                 isRemote(posting.workplaceType(), location), posting.hostedUrl(),
-                posting.createdAt() == null ? null : Instant.ofEpochMilli(posting.createdAt()));
+                posting.createdAt() == null ? null : Instant.ofEpochMilli(posting.createdAt()),
+                ProviderData.lever(posting.country(), all, posting.workplaceType()));
     }
 
     private static boolean isRemote(String workplaceType, String location) {
