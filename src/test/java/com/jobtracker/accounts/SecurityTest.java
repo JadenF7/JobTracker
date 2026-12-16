@@ -42,6 +42,14 @@ class SecurityTest {
                 .doesNotContain("Sign out");
     }
 
+    @Test
+    void aFailedSignInOnTheOpenSiteDoesNotClaimItIsPrivate() throws Exception {
+        String html = mvc.perform(get("/welcome?signInFailed")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Signing in with Google didn", "Browse the newest jobs").doesNotContain("private testing");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/livez", "/readyz"})
     void theHealthChecksArePublic(String url) throws Exception {

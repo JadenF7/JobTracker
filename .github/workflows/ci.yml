@@ -17,6 +17,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: jobtracker
+          POSTGRES_PASSWORD: jobtracker
+          POSTGRES_DB: jobtracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jobtracker"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v5
 
@@ -41,8 +56,33 @@ jobs:
           set -e
           echo "$output" | grep -A10 "not configured to start"
           test "$status" -ne 0
-          echo "$output" | grep -q "Set SPRING_DATASOURCE_URL"
+          echo "$output" | grep -q "Set DATABASE_URL"
           echo "$output" | grep -q "Set JOBTRACKER_BASE_URL"
+
+      - name: Check the image starts with Render-style settings
+        run: |
+          docker run -d --name app --network host --memory=512m --cpus=0.5 \
+            -e PORT=8080 \
+            -e DATABASE_URL=postgresql://jobtracker:jobtracker@localhost:5432/jobtracker \
+            -e JOBTRACKER_BASE_URL=https://jobtracker.example.com \
+            -e "JOBTRACKER_EMAIL_FROM=JobTracker <alerts@example.com>" \
+            -e RESEND_API_KEY=re_ci_not_a_real_key \
+            -e GOOGLE_CLIENT_ID=ci-client -e GOOGLE_CLIENT_SECRET=ci-secret \
+            -e JOBTRACKER_ALLOWED_EMAILS=tester@example.com \
+            -e JOBTRACKER_INGESTION_ENABLED=false -e JOBTRACKER_ALERTS_SENDER_ENABLED=false \
+            jobtracker:ci
+          for attempt in $(seq 1 60); do
+            curl -fs localhost:8080/readyz > /dev/null && break
+            sleep 2
+          done
+          curl -fs localhost:8080/readyz
+          test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' localhost:8080/)" = "302 http://localhost:8080/welcome"
+          curl -fs localhost:8080/welcome | grep -q "private testing"
+          test "$(docker inspect -f '{{.State.OOMKilled}}' app)" = false
+
+      - name: Show the app's log if it did not start
+        if: failure()
+        run: docker logs app || true
 
       - name: Upload test reports
         if: failure()

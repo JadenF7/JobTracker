@@ -9,7 +9,10 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.jobtracker.accounts.AccessProperties;
 import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.ApplicationListener;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -63,10 +66,19 @@ public class StartupConfigurationCheck implements ApplicationListener<Applicatio
         }
 
         if (production) {
-            for (Required setting : DATABASE) {
-                if (!StringUtils.hasText(environment.getProperty(setting.property()))) {
-                    problems.add("Set " + setting.variable() + " for the production database.");
-                }
+            checkTesters(environment, problems);
+        }
+
+        if (production) {
+            List<String> missing = DATABASE.stream()
+                    .filter(setting -> !StringUtils.hasText(environment.getProperty(setting.property())))
+                    .map(setting -> "Set " + setting.variable() + " for the production database.")
+                    .toList();
+            if (missing.size() == DATABASE.size()) {
+                problems.add("Set DATABASE_URL, or SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and "
+                        + "SPRING_DATASOURCE_PASSWORD, for the production database.");
+            } else {
+                problems.addAll(missing);
             }
         }
         return problems;
@@ -98,6 +110,30 @@ public class StartupConfigurationCheck implements ApplicationListener<Applicatio
         }
         if (LOCAL_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT))) {
             problems.add("JOBTRACKER_BASE_URL points at this machine, so links in emails would not work for users.");
+        }
+    }
+
+    private static void checkTesters(Environment environment, List<String> problems) {
+        AccessProperties access;
+        try {
+            access = Binder.get(environment).bind("jobtracker.access", AccessProperties.class)
+                    .orElseGet(() -> new AccessProperties(false, List.of()));
+        } catch (BindException e) {
+            problems.add("JOBTRACKER_INVITE_ONLY must be true or false.");
+            return;
+        }
+        if (!access.inviteOnly()) {
+            return;
+        }
+        if (access.allowedEmails().isEmpty()) {
+            problems.add("Sign-in is invite-only but no testers are listed. Set JOBTRACKER_ALLOWED_EMAILS to their Google "
+                    + "addresses, separated by commas, or set JOBTRACKER_INVITE_ONLY=false to let anyone sign in.");
+            return;
+        }
+        long invalid = access.allowedEmails().stream().filter(email -> !ADDRESS.matcher(email).matches()).count();
+        if (invalid > 0) {
+            problems.add("JOBTRACKER_ALLOWED_EMAILS has " + invalid + (invalid == 1 ? " entry that is" : " entries that are")
+                    + " not an email address. List full Google addresses, separated by commas.");
         }
     }
 

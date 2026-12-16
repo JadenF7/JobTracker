@@ -14,6 +14,8 @@ import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEven
 import org.springframework.context.ApplicationListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 class ProfileLoadingTest {
 
@@ -22,8 +24,7 @@ class ProfileLoadingTest {
         ConfigurableEnvironment environment = prepare("local", Map.of());
 
         assertThat(environment.getProperty("jobtracker.email.delivery")).isEqualTo("LOG");
-        assertThat(environment.getProperty("jobtracker.base-url"))
-                .isEqualTo(System.getenv().getOrDefault("JOBTRACKER_BASE_URL", "http://localhost:8080"));
+        assertThat(environment.getProperty("jobtracker.base-url")).isEqualTo("http://localhost:8080");
     }
 
     @Test
@@ -33,6 +34,42 @@ class ProfileLoadingTest {
         assertThat(environment.getProperty("server.servlet.session.cookie.secure")).isEqualTo("true");
         assertThat(environment.getProperty("server.forward-headers-strategy")).isEqualTo("native");
         assertThat(environment.getProperty("jobtracker.email.delivery")).isEqualTo("RESEND");
+    }
+
+    @Test
+    void productionIsInviteOnlyAndListensOnTheHostsPort() {
+        Map<String, Object> settings = productionSettings();
+        settings.put("PORT", "10000");
+
+        ConfigurableEnvironment environment = prepare("prod", settings);
+
+        assertThat(environment.getProperty("jobtracker.access.invite-only")).isEqualTo("true");
+        assertThat(environment.getProperty("server.port")).isEqualTo("10000");
+    }
+
+    @Test
+    void productionStartupRefusesInviteOnlyWithNoTesters() {
+        Map<String, Object> settings = productionSettings();
+        settings.remove("JOBTRACKER_ALLOWED_EMAILS");
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> application("prod", settings).run())
+                .withMessageContaining("Set JOBTRACKER_ALLOWED_EMAILS");
+    }
+
+    @Test
+    void productionAcceptsTheHostsDatabaseUrlInPlaceOfSpringSettings() {
+        Map<String, Object> settings = productionSettings();
+        settings.remove("spring.datasource.url");
+        settings.remove("spring.datasource.username");
+        settings.remove("spring.datasource.password");
+        settings.put("DATABASE_URL", "postgresql://jobtracker:not-real@dpg-example-a/jobtracker");
+
+        ConfigurableEnvironment environment = prepare("prod", settings);
+
+        assertThat(environment.getProperty("spring.datasource.url")).isEqualTo("jdbc:postgresql://dpg-example-a/jobtracker");
+        assertThat(environment.getProperty("spring.datasource.username")).isEqualTo("jobtracker");
+        assertThat(environment.getProperty("spring.datasource.password")).isEqualTo("not-real");
     }
 
     @Test
@@ -67,9 +104,12 @@ class ProfileLoadingTest {
         Map<String, Object> defaults = new HashMap<>(settings);
         defaults.putIfAbsent("GOOGLE_CLIENT_ID", "test-client-id");
         defaults.putIfAbsent("GOOGLE_CLIENT_SECRET", "test-client-secret");
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, defaults));
         SpringApplication application = new SpringApplication(JobTrackerApplication.class);
+        application.setEnvironment(environment);
         application.setAdditionalProfiles(profile);
-        application.setDefaultProperties(defaults);
         return application;
     }
 
@@ -81,6 +121,7 @@ class ProfileLoadingTest {
         settings.put("spring.datasource.url", "jdbc:postgresql://db.example.com:5432/jobtracker");
         settings.put("spring.datasource.username", "jobtracker");
         settings.put("spring.datasource.password", "not-real");
+        settings.put("JOBTRACKER_ALLOWED_EMAILS", "ada@example.com");
         return settings;
     }
 

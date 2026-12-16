@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Welcome</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <p th:if="${accountDeleted}" role="status">Your account and all your applications were deleted.</p>
+    <p th:if="${param.signedOut}" role="status">You're signed out.</p>
+    <p th:if="${param.notInvited}" role="alert">That Google account isn't on the tester list. Ask for an invite, or sign in with the address you were invited with.</p>
+    <p th:if="${param.signInFailed}" role="alert">Signing in with Google didn't work. Please try again.</p>
+    <h1>JobTracker</h1>
+    <p>New engineering jobs from company job boards, labelled by role and level, with email alerts and an application tracker.</p>
+    <p th:if="${inviteOnly}">JobTracker is in private testing. Invited testers can sign in below.</p>
+    <p><a th:href="@{/oauth2/authorization/google}">Sign in with Google</a></p>
+    <p th:unless="${inviteOnly}"><a th:href="@{/}">Browse the newest jobs</a></p>
+</main>
+</body>
+</html>

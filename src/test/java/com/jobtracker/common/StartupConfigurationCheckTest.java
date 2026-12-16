@@ -137,6 +137,45 @@ class StartupConfigurationCheckTest {
         return environment.withProperty("GOOGLE_CLIENT_ID", "id").withProperty("GOOGLE_CLIENT_SECRET", "secret");
     }
 
+    @Test
+    void productionWithNoDatabaseNamesBothWaysToSetOne() {
+        MockEnvironment environment = production()
+                .withProperty("spring.datasource.url", "")
+                .withProperty("spring.datasource.username", "")
+                .withProperty("spring.datasource.password", "");
+
+        assertThat(StartupConfigurationCheck.problems(environment)).singleElement().asString()
+                .startsWith("Set DATABASE_URL, or SPRING_DATASOURCE_URL");
+    }
+
+    @Test
+    void inviteOnlyProductionNeedsAtLeastOneTester() {
+        assertThat(StartupConfigurationCheck.problems(production().withProperty("jobtracker.access.invite-only", "true")
+                        .withProperty("jobtracker.access.allowed-emails", " , ")))
+                .singleElement().asString().contains("JOBTRACKER_ALLOWED_EMAILS", "JOBTRACKER_INVITE_ONLY=false");
+        assertThat(StartupConfigurationCheck.problems(production().withProperty("jobtracker.access.invite-only", "true")
+                        .withProperty("jobtracker.access.allowed-emails", "ada@example.com")))
+                .isEmpty();
+        assertThat(StartupConfigurationCheck.problems(production().withProperty("jobtracker.access.invite-only", "false")))
+                .isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"jaden", "ada@example.com, tester@", "invalid-email,@example.com"})
+    void inviteOnlyProductionRejectsTestersThatAreNotAddressesWithoutListingThem(String testers) {
+        assertThat(StartupConfigurationCheck.problems(production().withProperty("jobtracker.access.invite-only", "true")
+                        .withProperty("jobtracker.access.allowed-emails", testers)))
+                .singleElement().asString()
+                .contains("JOBTRACKER_ALLOWED_EMAILS has", "not an email address")
+                .doesNotContain("jaden", "tester@", "invalid-email");
+    }
+
+    @Test
+    void anInviteOnlySwitchThatIsNotABooleanIsNamed() {
+        assertThat(StartupConfigurationCheck.problems(production().withProperty("jobtracker.access.invite-only", "maybe")))
+                .containsExactly("JOBTRACKER_INVITE_ONLY must be true or false.");
+    }
+
     private static MockEnvironment production() {
         MockEnvironment environment = withGoogle(new MockEnvironment())
                 .withProperty("jobtracker.base-url", "https://jobs.example.com")
