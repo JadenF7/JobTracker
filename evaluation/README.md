@@ -5,6 +5,8 @@ and only read from the database: the connection is opened read-only at the `REPE
 
 The rules themselves are described in [family-policy.md](family-policy.md) and [seniority-policy.md](seniority-policy.md).
 
+The location audit, which sizes location formats before the resolver is built, is described in [location-audit.md](location-audit.md).
+
 ## Compare stored labels with the current classifier
 
 ```bash
