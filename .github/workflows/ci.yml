@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v5
@@ -29,6 +29,20 @@ jobs:
 
       - name: Build and test
         run: ./mvnw -B verify
+
+      - name: Build production image
+        run: docker build -t jobtracker:ci .
+
+      - name: Check the image refuses to start without settings
+        run: |
+          set +e
+          output=$(docker run --rm jobtracker:ci 2>&1)
+          status=$?
+          set -e
+          echo "$output" | grep -A10 "not configured to start"
+          test "$status" -ne 0
+          echo "$output" | grep -q "Set SPRING_DATASOURCE_URL"
+          echo "$output" | grep -q "Set JOBTRACKER_BASE_URL"
 
       - name: Upload test reports
         if: failure()

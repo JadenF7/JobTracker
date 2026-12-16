@@ -34,10 +34,11 @@ jobtracker:
       retry-after: 10m
       max-attempts: 3
       pause-between-emails: 200ms
-  base-url: ${JOBTRACKER_BASE_URL:http://localhost:8080}
+  base-url: ${JOBTRACKER_BASE_URL:}
   email:
     resend-api-key: ${RESEND_API_KEY:}
-    from: JobTracker <onboarding@resend.dev>
+    from: ${JOBTRACKER_EMAIL_FROM:}
+    delivery: RESEND
 
 management:
   server:
