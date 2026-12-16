@@ -154,6 +154,18 @@ class IngestionServiceTest {
     }
 
     @Test
+    void aBoardWhoseJobsAllBecameUnlistedClosesThemOnTheFirstRun() {
+        Company acme = company("Acme", "acme");
+        board.lists("acme", job("1"), job("2"));
+        service.syncAll();
+
+        board.listsOnlyUnlisted("acme", 2);
+        service.syncAll();
+
+        assertThat(activeIds(acme)).isEmpty();
+    }
+
+    @Test
     void boardMissingForOverADayDeactivatesTheCompany() {
         Company acme = company("Acme", "acme");
         jdbc.sql("UPDATE companies SET created_at = now() - interval '25 hours' WHERE id = ?")
@@ -233,6 +245,12 @@ class IngestionServiceTest {
     private static class FakeJobSource implements JobSource {
 
         private final Map<String, Supplier<List<FetchedJob>>> answers = new HashMap<>();
+        private final Map<String, Integer> unlisted = new HashMap<>();
+
+        void listsOnlyUnlisted(String slug, int count) {
+            answers.put(slug, List::of);
+            unlisted.put(slug, count);
+        }
 
         void lists(String slug, FetchedJob... jobs) {
             answers.put(slug, () -> List.of(jobs));
@@ -252,6 +270,12 @@ class IngestionServiceTest {
         @Override
         public List<FetchedJob> fetchJobs(Company company) {
             return answers.get(company.getBoardSlug()).get();
+        }
+
+        @Override
+        public FetchedBoard fetchBoard(Company company) {
+            List<FetchedJob> jobs = fetchJobs(company);
+            return new FetchedBoard(jobs, jobs.size() + unlisted.getOrDefault(company.getBoardSlug(), 0));
         }
 
         @Override

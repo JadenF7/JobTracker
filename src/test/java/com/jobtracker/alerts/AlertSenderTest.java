@@ -506,6 +506,59 @@ class AlertSenderTest {
     }
 
     @Test
+    void aRetryOfAnIdenticalBatchIsDeliveredOnce() {
+        inbox.dedupeByKeyLikeResend = true;
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.deliverThenTimeOutNext();
+
+        sender.sendDue();
+        clock.advance(Duration.ofMinutes(10));
+        sender = new AlertSender(outbox, emails, inbox, PROPERTIES, clock, meters);
+        sender.sendDue();
+
+        assertThat(inbox.keys).hasSize(2);
+        assertThat(new HashSet<>(inbox.keys)).hasSize(1);
+        assertThat(inbox.sent).hasSize(1);
+        assertThat(statuses()).containsOnly("SENT");
+    }
+
+    @Test
+    void aPostingThatClosesBeforeTheRetryIsSkippedAndTheRestKeepTheirKey() {
+        inbox.dedupeByKeyLikeResend = true;
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        long closing = posting("Platform Engineer", "MID", null, false, 2);
+        queue(ada, closing);
+        inbox.deliverThenTimeOutNext();
+
+        sender.sendDue();
+        jdbc.sql("UPDATE job_postings SET active = false WHERE id = ?").param(closing).update();
+        clock.advance(Duration.ofMinutes(10));
+        sender.sendDue();
+
+        assertThat(new HashSet<>(inbox.keys)).hasSize(1);
+        assertThat(inbox.sent).hasSize(1);
+        assertThat(statuses()).containsExactlyInAnyOrder("SENT", "SKIPPED");
+    }
+
+    @Test
+    void aRetryAfterMoreAlertsBecameDueNeverEmailsTheFirstOnesTwice() {
+        inbox.dedupeByKeyLikeResend = true;
+        queue(ada, posting("Backend Engineer", "MID", null, false, 1));
+        inbox.deliverThenTimeOutNext();
+
+        sender.sendDue();
+        clock.advance(Duration.ofMinutes(10));
+        queue(ada, posting("Platform Engineer", "MID", null, false, 1), clock.instant());
+        sender.sendDue();
+        assertThat(statuses()).containsExactlyInAnyOrder("SENT", "PENDING");
+        sender.sendDue();
+
+        assertThat(inbox.sent.stream().filter(email -> email.text().contains("Backend Engineer"))).hasSize(1);
+        assertThat(inbox.sent.stream().filter(email -> email.text().contains("Platform Engineer"))).hasSize(1);
+        assertThat(statuses()).containsOnly("SENT");
+    }
+
+    @Test
     void theKeyStaysTheSameWhenTheEmailsContentChangesBetweenAttempts() {
         long posting = posting("Backend Engineer", "MID", null, false, 1);
         queue(ada, posting);
@@ -811,6 +864,13 @@ class AlertSenderTest {
         EmailRateLimitedException.Limit limit;
         Duration retryAfter;
         boolean alreadySent;
+        boolean deliverThenFail;
+        boolean dedupeByKeyLikeResend;
+        final Set<String> deliveredKeys = new HashSet<>();
+
+        void deliverThenTimeOutNext() {
+            deliverThenFail = true;
+        }
 
         void rateLimitNext(Duration retryAfter) {
             rateLimitNext(EmailRateLimitedException.Limit.REQUEST_RATE, retryAfter);
@@ -848,7 +908,14 @@ class AlertSenderTest {
                 failuresLeft--;
                 throw new EmailSendException("Resend is down", null);
             }
+            if (dedupeByKeyLikeResend && !deliveredKeys.add(message.idempotencyKey())) {
+                return;
+            }
             sent.add(message);
+            if (deliverThenFail) {
+                deliverThenFail = false;
+                throw new EmailSendException("Timed out waiting for Resend's reply", null);
+            }
         }
     }
 

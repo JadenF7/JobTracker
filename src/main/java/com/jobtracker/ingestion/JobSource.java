@@ -12,5 +12,10 @@ public interface JobSource {
 
     List<FetchedJob> fetchJobs(Company company);
 
+    default FetchedBoard fetchBoard(Company company) {
+        List<FetchedJob> jobs = fetchJobs(company);
+        return new FetchedBoard(jobs, jobs.size());
+    }
+
     Optional<FetchedJob> fetchJob(String boardSlug, String externalId);
 }

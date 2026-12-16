@@ -18,8 +18,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Component
 class AlertEmail {
@@ -70,8 +68,7 @@ class AlertEmail {
     }
 
     static String idempotencyKey(DueAlerts due) {
-        String ids = due.notificationIds().stream().sorted().map(String::valueOf).collect(Collectors.joining(","));
-        return "alerts/" + due.userId() + "/" + UUID.nameUUIDFromBytes(ids.getBytes(StandardCharsets.UTF_8));
+        return "alerts/" + due.userId() + "/" + due.batchKey();
     }
 
     private static String subject(List<Item> items, boolean digest) {

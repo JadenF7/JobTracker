@@ -94,7 +94,7 @@ public class ApplicationService {
         if (notes != null && notes.length() > MAX_NOTES_LENGTH) {
             throw new InvalidApplicationChangeException("Notes can be at most " + MAX_NOTES_LENGTH + " characters");
         }
-        Application application = applications.findByIdAndUserId(applicationId, userId)
+        Application application = applications.findByIdAndUserIdForUpdate(applicationId, userId)
                 .orElseThrow(() -> notFound(applicationId));
         application.setNotes(StringUtils.hasText(notes) ? notes.strip() : null);
     }
