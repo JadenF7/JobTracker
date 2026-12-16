@@ -72,6 +72,40 @@ class LabelReport {
         System.out.printf("Wrote %d postings to label. File: %s%n", sample.size(), file.toAbsolutePath());
     }
 
+    @Test
+    @EnabledIfSystemProperty(named = "labelReport", matches = "score")
+    void scoreHeldOutLabels() throws Exception {
+        Path file = Path.of(System.getProperty("labelReport.file",
+                LABELS.resolve("heldout-diverse-titles-to-label.csv").toString()));
+        Path info = file.resolveSibling(file.getFileName().toString().replaceFirst("\\.csv$", "") + ".info.txt");
+        List<String> sampleInfo = Files.exists(info) ? Files.readAllLines(info) : List.of();
+
+        HeldOutScore score = HeldOutScore.score(file, new TitleClassifier()::explain);
+        Files.createDirectories(REPORT);
+        Files.writeString(REPORT.resolve("score.md"), score.markdown(sampleInfo, TitleClassifier.CLASSIFIER_VERSION));
+        Files.writeString(REPORT.resolve("score-misses.csv"), score.missesCsv());
+        System.out.printf("Scored %d labeled rows (%d unlabeled skipped): family %d, seniority %d correct. Report: %s%n",
+                score.labeled(), score.unlabeled(), score.familyCorrect(), score.seniorityCorrect(),
+                REPORT.toAbsolutePath());
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "labelReport", matches = "agreement")
+    void compareTwoSetsOfLabels() throws Exception {
+        Path check = Path.of(System.getProperty("labelReport.file",
+                LABELS.resolve("spot-check-60-to-label.csv").toString()));
+        Path reference = Path.of(System.getProperty("labelReport.reference",
+                LABELS.resolve("heldout-diverse-titles-to-label.csv").toString()));
+
+        LabelAgreement agreement = LabelAgreement.compare(check, reference);
+        Files.createDirectories(REPORT);
+        Files.writeString(REPORT.resolve("agreement.md"), agreement.markdown(check, reference));
+        Files.writeString(REPORT.resolve("agreement-disagreements.csv"), agreement.disagreementsCsv());
+        System.out.printf("Compared %d rows: family %d of %d agree, seniority %d of %d agree. Report: %s%n",
+                agreement.pairs().size(), agreement.family().agree(), agreement.family().total(),
+                agreement.seniority().agree(), agreement.seniority().total(), REPORT.toAbsolutePath());
+    }
+
     private static int intProperty(String name, int fallback) {
         String value = System.getProperty(name);
         return value == null ? fallback : Integer.parseInt(value.strip());

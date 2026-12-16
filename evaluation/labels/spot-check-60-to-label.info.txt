@@ -1,0 +1,8 @@
+drawn: 2026-12-15 from heldout-diverse-titles-to-label.csv
+size: 60, simple random sample of rows, Python random.Random(20261215).sample
+purpose: a person labels these without looking at Claude's labels or the classifier, to check how far Claude's
+  held-out labels can be trusted.
+labeled: 2026-12-15 by Jaden from titles alone, as a pasted list. The list had two extra lines after row 19 and a
+  blank line after row 36; it was aligned using the rows with notes (trading, product engineer, research, hardware
+  design). role_family is filled for every row the labeler decided. seniority was given only for engineering rows;
+  answers like "senior or staff" are kept in notes.

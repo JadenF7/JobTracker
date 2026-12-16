@@ -47,6 +47,38 @@ Fill in `role_family` and `seniority` without looking at what the classifier say
 
 The CSVs contain job titles exactly as the job boards published them. If you open one in a spreadsheet, import it as text so that a title starting with `=`, `+`, `-` or `@` isn't treated as a formula.
 
+## Score the classifier on labeled held-out rows
+
+```bash
+./mvnw -q test -Dtest=LabelReport -DlabelReport=score
+```
+
+This classifies the titles in the held-out CSV and compares them with your labels. It doesn't need the database. It writes `target/label-report/score.md` and `target/label-report/score-misses.csv`.
+
+- `labelReport.file` picks another CSV. The default is `evaluation/labels/heldout-diverse-titles-to-label.csv`.
+- Labels are enum names such as `AI_ML` or `NOT_STATED`, in any case, with spaces or underscores. Rows with both labels blank are skipped, so you can score a partly labeled file. A row with only one label, or an unknown value, fails the run.
+- The report gives accuracy with a 95% Wilson interval, precision and recall for each family, both confusion tables, and the errors users would notice: non-engineering postings shown, engineering postings hidden, experienced postings shown as early career, and early-career postings missed.
+- The file is checked before scoring: a repeated `posting_id`, a non-numeric id, a short row, or labels on a row with no title all fail the run with the file and line.
+- "Shown" and "hidden" follow the feed: a posting labeled Other never appears, whatever its seniority, so an engineering internship predicted as Other counts as a missed early-career posting.
+- Put a `label_source:` line in the sample's `.info.txt` saying who labeled it. The report prints it next to the accuracy table. A labeler who also wrote the rules is not independent of them.
+
+## Check the reference labels with a second labeler
+
+```bash
+./mvnw -q test -Dtest=LabelReport -DlabelReport=agreement
+```
+
+This compares a second set of labels with the reference labels: by default `spot-check-60-to-label.csv` against the held-out CSV. `labelReport.file` and `labelReport.reference` pick other files. Rows are joined on `posting_id`, and the run fails if a company or title differs. Each label is compared only where both files have it, so a spot check may leave labels blank. It writes `agreement.md` and `agreement-disagreements.csv`. This measures how far the reference labels can be trusted, not how accurate the classifier is.
+
+## Changing a reference label
+
+Reference labels are versioned, so a score can always be reproduced.
+
+1. Never edit a label silently. Put a disagreement in `heldout-diverse-titles-disputes.csv` with its source, and leave the label as it is.
+2. Settle it against `family-policy.md` or `seniority-policy.md`. If the policy decides it, write that down as the resolution. If the policy is unclear, decide the policy first.
+3. When a label does change, add a row to `heldout-diverse-titles-label-changes.csv`: the new `labels_version`, the posting, the old and new value, the reason, and whether it was changed after seeing a score. Bump `labels_version` in the `.info.txt`.
+4. Fix classifier misses with new development examples, never by changing a reference label to match the classifier.
+
 ## Keeping held-out data independent
 
 `DevelopmentTitles` collects every title used while building the classifier: `titles.csv`, `seniority-cases.csv`, `family-cases.csv` and `development-titles.txt`. The sampler excludes them, and `HeldOutIndependenceTest` fails if any `heldout-*.csv` shares a normalized title with them. Add new test cases to one of those files rather than inline in a test, so the check sees them.

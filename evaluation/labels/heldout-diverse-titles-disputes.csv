@@ -1,0 +1,10 @@
+posting_id,title,field,reference,other_label,source,status,resolution
+708629,Senior Payroll Analyst (APAC),role_family,OTHER,DATA,spot check (Jaden),settled,family-policy.md: an analyst is Data only when the analysis is data analysis; payroll is finance. Reference stands.
+726415,AI Data Analyst,role_family,DATA,AI_ML,spot check (Jaden),open,"Ambiguous: a data analyst on AI data. Bare AI is weak evidence, which favors DATA."
+1224,"Product Manager Intern (2027) - Lisbon, PT",role_family,OTHER,ENGINEERING_MANAGEMENT,spot check (Jaden),settled,family-policy.md: product managers are Other (NON_TECH_SPECIALTY). Reference stands unless the policy changes.
+727940,Trading Engineer,role_family,SOFTWARE,DATA,spot check (Jaden),open,"Ambiguous: at trading firms this usually means building trading systems, but it is not stated."
+741068,Technical Team Lead - STFC,role_family,SOFTWARE,ENGINEERING_MANAGEMENT,spot check (Jaden),open,"Ambiguous: a tech lead is Software under the policy, but a team lead may manage people."
+715827,Sr. Technical Program Manager,role_family,OTHER,ENGINEERING_MANAGEMENT,spot check (Jaden),settled,family-policy.md: program managers are Other (NON_TECH_SPECIALTY). Reference stands unless the policy changes.
+696864,"Sr Software Engineer, Cribl AI",role_family,AI_ML,SOFTWARE,spot check (Jaden),open,"family-policy.md favors the spot check: a software title changes family only on strong team evidence and bare AI is weak. If accepted, review the other software-engineer-on-an-AI-team rows the same way."
+726415,AI Data Analyst,seniority,NOT_STATED,MID,spot check (Jaden),settled,"seniority-policy.md: a title with no level word is NOT_STATED, because the classifier only reads the title. Reference stands."
+726014,Intermediate Backend Engineer,seniority,MID,ENTRY,spot check (Jaden),settled,"seniority-policy.md treats intermediate as MID. Reference stands."
