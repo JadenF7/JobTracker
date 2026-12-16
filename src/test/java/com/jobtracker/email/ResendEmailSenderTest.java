@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -24,7 +25,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class ResendEmailSenderTest {
 
-    private static final EmailProperties PROPERTIES = new EmailProperties("re_test_key", "JobTracker <onboarding@resend.dev>");
+    private static final EmailProperties PROPERTIES = new EmailProperties("re_test_key", "JobTracker <onboarding@resend.dev>", EmailDelivery.RESEND);
     private static final EmailMessage MESSAGE = new EmailMessage("ada@example.com", "New job: Engineer at Acme",
             "<p>Engineer</p>", "Engineer", Map.of(), "alerts/1/abc");
 
@@ -156,15 +157,31 @@ class ResendEmailSenderTest {
     }
 
     @Test
-    void withoutAKeyEmailsAreOnlyLogged() {
-        EmailProperties noKey = new EmailProperties("", "JobTracker <onboarding@resend.dev>");
+    void logDeliveryNeverSendsEvenWithAKey() {
+        EmailProperties logOnly = new EmailProperties("re_inherited_key", "JobTracker <onboarding@resend.dev>", EmailDelivery.LOG);
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer untouched = MockRestServiceServer.bindTo(builder).build();
 
-        EmailSender logging = new EmailConfig().emailSender(noKey, EmailConfig.resendDefaults(builder, noKey).build());
+        EmailSender logging = new EmailConfig().emailSender(logOnly, EmailConfig.resendDefaults(builder, logOnly).build());
         logging.send(MESSAGE);
 
         assertThat(logging).isInstanceOf(LoggingEmailSender.class);
         untouched.verify();
+    }
+
+    @Test
+    void resendDeliveryWithoutAKeyFailsStartup() {
+        EmailProperties noKey = new EmailProperties("", "JobTracker <alerts@example.com>", EmailDelivery.RESEND);
+        RestClient client = EmailConfig.resendDefaults(RestClient.builder(), noKey).build();
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> new EmailConfig().emailSender(noKey, client))
+                .withMessageContaining("RESEND_API_KEY is not set");
+    }
+
+    @Test
+    void deliveryDefaultsToResend() {
+        assertThat(new EmailProperties("key", "JobTracker <alerts@example.com>", null).delivery())
+                .isEqualTo(EmailDelivery.RESEND);
     }
 }

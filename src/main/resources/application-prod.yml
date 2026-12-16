@@ -1,0 +1,11 @@
+server:
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+spring:
+  docker:
+    compose:
+      enabled: false

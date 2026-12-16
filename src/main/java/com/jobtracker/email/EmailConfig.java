@@ -40,10 +40,14 @@ class EmailConfig {
     @Bean
     EmailSender emailSender(EmailProperties properties,
                             @Qualifier("resendRestClient") RestClient resend) {
-        if (properties.resendConfigured()) {
-            return new ResendEmailSender(resend, properties.from());
+        if (properties.delivery() == EmailDelivery.LOG) {
+            log.warn("Email delivery is LOG: alert emails will be written to the log and never sent");
+            return new LoggingEmailSender();
         }
-        log.warn("RESEND_API_KEY is not set; alert emails will be written to the log instead of sent");
-        return new LoggingEmailSender();
+        if (!properties.resendConfigured()) {
+            throw new IllegalStateException("Email delivery is RESEND but RESEND_API_KEY is not set. Set it, or run with "
+                    + "the local profile to write emails to the log instead.");
+        }
+        return new ResendEmailSender(resend, properties.from());
     }
 }

@@ -14,6 +14,9 @@ import java.lang.annotation.Target;
         "jobtracker.ingestion.enabled=false",
         "jobtracker.alerts.sender.enabled=false",
         "RESEND_API_KEY=",
+        "jobtracker.email.delivery=LOG",
+        "JOBTRACKER_BASE_URL=http://localhost:8080",
+        "JOBTRACKER_EMAIL_FROM=JobTracker <test@example.com>",
         "GOOGLE_CLIENT_ID=test-client-id",
         "GOOGLE_CLIENT_SECRET=test-client-secret"
 })

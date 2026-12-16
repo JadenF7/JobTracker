@@ -9,7 +9,7 @@ class LoggingEmailSender implements EmailSender {
 
     @Override
     public void send(EmailMessage message) {
-        log.info("No RESEND_API_KEY set, so this email was logged instead of sent:\nTo: {}\nSubject: {}\n\n{}",
+        log.info("Email delivery is LOG, so this email was logged instead of sent:\nTo: {}\nSubject: {}\n\n{}",
                 message.to(), message.subject(), message.text());
     }
 }
