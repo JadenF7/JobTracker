@@ -12,6 +12,8 @@
         fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
         fieldset label { margin-right: 0.75rem; white-space: nowrap; }
         td form { display: inline; margin: 0; }
+        .results { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; }
+        .load-more { display: block; width: fit-content; margin: 1.5rem auto; }
     </style>
 </head>
 <body>
@@ -58,10 +60,17 @@
            th:href="@{/alerts/new(role=${filter.roles()},level=${filter.levels()},excludeUnstated=${!filter.includeUnstatedLevel()},remote=${filter.remoteOnly()})}">Save this search as an alert</a>
     </form>
 
-    <p th:if="${jobs.isEmpty() and filter.isUnfiltered()}">No jobs yet. The first sync runs about 10 seconds after the app starts.</p>
-    <p th:if="${jobs.isEmpty() and !filter.isUnfiltered()}">No jobs match these filters.</p>
+    <p th:if="${jobs.isEmpty() and page.continued()}">No more jobs match. <a th:href="${newestUrl}">Back to the newest jobs</a></p>
+    <p th:if="${jobs.isEmpty() and !page.continued() and filter.isUnfiltered()}">No jobs yet. The first sync runs about 10 seconds after the app starts.</p>
+    <p th:if="${jobs.isEmpty() and !page.continued() and !filter.isUnfiltered()}">No jobs match these filters.</p>
 
-    <table th:unless="${jobs.isEmpty()}">
+    <p class="results" th:if="${!jobs.isEmpty() or page.continued()}" aria-live="polite">
+        <strong id="matching-count" th:text="${page.total() == 1} ? '1 matching job' : (${#numbers.formatInteger(page.total(), 1, 'COMMA')} + ' matching jobs')">1,284 matching jobs</strong>
+        <span th:unless="${page.continued()}" class="muted"><span id="loaded" th:text="${jobs.size()}">50</span> loaded</span>
+        <span th:if="${page.continued()}" class="muted">Showing older jobs · <a th:href="${newestUrl}">Back to the newest</a></span>
+    </p>
+
+    <table id="jobs" th:unless="${jobs.isEmpty()}">
         <thead>
         <tr>
             <th>Title</th>
@@ -74,7 +83,7 @@
         </tr>
         </thead>
         <tbody>
-        <tr th:each="job : ${jobs}">
+        <tr th:each="job : ${jobs}" th:data-job-id="${job.id}">
             <td><a th:href="${job.url}" th:text="${job.title}" target="_blank" rel="noopener noreferrer">Software Engineer</a></td>
             <td th:text="${job.companyName}">Acme</td>
             <td>
@@ -88,7 +97,7 @@
             <td th:if="${signedInName != null}">
                 <a th:if="${trackedApplications.containsKey(job.id)}"
                    th:href="@{/applications/{id}(id=${trackedApplications.get(job.id)})}">Tracked</a>
-                <form th:unless="${trackedApplications.containsKey(job.id)}" method="post" th:action="@{/applications/track}">
+                <form th:unless="${trackedApplications.containsKey(job.id)}" method="post" th:action="@{/applications/track}" data-track>
                     <input type="hidden" name="jobId" th:value="${job.id}">
                     <input type="hidden" name="returnTo" th:value="${returnTo}">
                     <button type="submit">Track</button>
@@ -97,6 +106,9 @@
         </tr>
         </tbody>
     </table>
+
+    <a id="load-more" class="load-more" th:if="${nextUrl != null}" th:href="${nextUrl}">Load more</a>
 </main>
+<script th:src="@{/js/jobs.js}" defer></script>
 </body>
 </html>

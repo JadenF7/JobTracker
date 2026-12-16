@@ -10,7 +10,7 @@ import java.util.Optional;
 @Service
 public class JobSearch {
 
-    private static final Limit PAGE_SIZE = Limit.of(100);
+    static final int PAGE_SIZE = 50;
 
     private final JobPostingRepository postings;
     private final CompanyRepository companies;
@@ -20,9 +20,16 @@ public class JobSearch {
         this.companies = companies;
     }
 
-    public List<JobListItem> search(JobFilter filter) {
-        return postings.search(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(),
-                filter.postedSince(Instant.now()), PAGE_SIZE);
+    public JobPage search(JobFilter filter, JobCursor after) {
+        Instant postedSince = filter.postedSince(Instant.now());
+        List<JobListItem> rows = postings.search(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(),
+                postedSince, after == null ? null : after.sortedAt(), after == null ? 0 : after.id(),
+                Limit.of(PAGE_SIZE + 1));
+        boolean more = rows.size() > PAGE_SIZE;
+        List<JobListItem> page = more ? rows.subList(0, PAGE_SIZE) : rows;
+        long total = postings.countMatching(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(),
+                postedSince);
+        return new JobPage(page, total, more ? JobCursor.after(page.getLast()) : null, after != null);
     }
 
     public Optional<JobListItem> find(long id) {

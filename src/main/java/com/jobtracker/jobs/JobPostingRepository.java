@@ -66,10 +66,25 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
               and j.seniority in :levels
               and (:remoteOnly = false or j.remote = true)
               and (cast(:postedSince as Instant) is null or coalesce(j.postedAt, j.firstSeenAt) >= :postedSince)
+              and (cast(:afterAt as Instant) is null
+                   or coalesce(j.postedAt, j.firstSeenAt) < :afterAt
+                   or (coalesce(j.postedAt, j.firstSeenAt) = :afterAt and j.id < :afterId))
             order by coalesce(j.postedAt, j.firstSeenAt) desc, j.id desc
             """)
     List<JobListItem> search(Collection<RoleFamily> roles, Collection<Seniority> levels, boolean remoteOnly,
-                             Instant postedSince, Limit limit);
+                             Instant postedSince, Instant afterAt, long afterId, Limit limit);
+
+    @Query("""
+            select count(j)
+            from JobPosting j
+            where j.active = true
+              and j.roleFamily in :roles
+              and j.seniority in :levels
+              and (:remoteOnly = false or j.remote = true)
+              and (cast(:postedSince as Instant) is null or coalesce(j.postedAt, j.firstSeenAt) >= :postedSince)
+            """)
+    long countMatching(Collection<RoleFamily> roles, Collection<Seniority> levels, boolean remoteOnly,
+                       Instant postedSince);
 
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
