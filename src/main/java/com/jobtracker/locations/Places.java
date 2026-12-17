@@ -81,6 +81,10 @@ final class Places {
         return Optional.ofNullable(STATE_NAMES.get(key(token)));
     }
 
+    static Set<String> stateCodes() {
+        return STATE_CODES;
+    }
+
     static Optional<String> stateDisplayName(String code) {
         return Optional.ofNullable(STATE_DISPLAY.get(code));
     }

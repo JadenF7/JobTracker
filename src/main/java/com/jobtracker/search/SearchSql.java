@@ -33,6 +33,14 @@ public final class SearchSql {
         if (criteria.remoteOnly()) {
             clauses.add("p.remote");
         }
+        if (!criteria.companies().isEmpty()) {
+            clauses.add("p.company_id IN (:" + prefix + "companies)");
+            params.put(prefix + "companies", List.copyOf(criteria.companies()));
+        }
+        if (!criteria.workplaces().isEmpty()) {
+            clauses.add("p.workplace_type IN (:" + prefix + "workplaces)");
+            params.put(prefix + "workplaces", criteria.workplaces().stream().map(Enum::name).toList());
+        }
         if (criteria.filtersByPlace()) {
             clauses.add(place(criteria, params, prefix));
         }

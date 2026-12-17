@@ -2,6 +2,7 @@ package com.jobtracker.alerts;
 
 import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
+import com.jobtracker.locations.WorkplaceType;
 import com.jobtracker.search.SearchCriteria;
 import com.jobtracker.search.SearchSql;
 import org.slf4j.Logger;
@@ -151,7 +152,8 @@ public class AlertMatcher {
     private List<StoredSearch> searches(long afterId) {
         return jdbc.sql("""
                         SELECT id, created_at, role_families, seniorities, include_unstated_level, keywords, locations,
-                               remote_only, countries, us_states, include_nationwide_remote
+                               remote_only, countries, us_states, include_nationwide_remote, company_ids,
+                               workplace_types
                         FROM alert_subscriptions
                         WHERE id > :afterId
                         ORDER BY id
@@ -164,12 +166,18 @@ public class AlertMatcher {
                                 rs.getBoolean("include_unstated_level"), strings(rs.getArray("keywords")),
                                 strings(rs.getArray("locations")), rs.getBoolean("remote_only"))
                                 .withPlaces(strings(rs.getArray("countries")), strings(rs.getArray("us_states")),
-                                        rs.getBoolean("include_nationwide_remote"))))
+                                        rs.getBoolean("include_nationwide_remote"))
+                                .withCompaniesAndWorkplaces(longs(rs.getArray("company_ids")),
+                                        enums(rs.getArray("workplace_types"), WorkplaceType.class))))
                 .list();
     }
 
     private static List<String> strings(Array array) throws SQLException {
         return array == null ? List.of() : List.of((String[]) array.getArray());
+    }
+
+    private static List<Long> longs(Array array) throws SQLException {
+        return array == null ? List.of() : List.of((Long[]) array.getArray());
     }
 
     private static <E extends Enum<E>> Set<E> enums(Array array, Class<E> type) throws SQLException {

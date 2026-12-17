@@ -32,7 +32,7 @@
         </thead>
         <tbody>
         <tr th:each="saved : ${searches}">
-            <td th:text="${saved.search().summary()}">Software · Entry or not stated</td>
+            <td th:text="${saved.search().summary(companyNames)}">Software · Entry or not stated</td>
             <td th:text="${saved.search().frequency().label()}">Instant</td>
             <td>
                 <a th:href="@{/alerts/{id}/edit(id=${saved.id()})}">Edit</a>

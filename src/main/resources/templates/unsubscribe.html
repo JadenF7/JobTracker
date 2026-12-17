@@ -16,7 +16,7 @@
         <p th:text="${searches.size() == 1} ? 'Stop emails for this saved search?' : |Stop emails for these ${searches.size()} saved searches?|">
             Stop emails for this saved search?</p>
         <ul>
-            <li th:each="search : ${searches}" th:text="${search.summary()}">Software · Entry or not stated</li>
+            <li th:each="search : ${searches}" th:text="${search.summary(companyNames)}">Software · Entry or not stated</li>
         </ul>
         <form method="post" th:action="@{/unsubscribe}">
             <input type="hidden" name="token" th:each="token : ${tokens}" th:value="${token}">

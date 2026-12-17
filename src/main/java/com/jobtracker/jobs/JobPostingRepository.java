@@ -57,7 +57,7 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
                      j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
-                     j.roleFamily, j.seniority)
+                     j.roleFamily, j.seniority, case when j.postedAt is not null then true else false end)
             from JobPosting j join j.company c
             where j.id = :id
             """)
@@ -66,7 +66,7 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
                      j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
-                     j.roleFamily, j.seniority)
+                     j.roleFamily, j.seniority, case when j.postedAt is not null then true else false end)
             from JobPosting j join j.company c
             where j.url = :url
             order by j.active desc, j.id desc
@@ -76,7 +76,7 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
                      j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
-                     j.roleFamily, j.seniority)
+                     j.roleFamily, j.seniority, case when j.postedAt is not null then true else false end)
             from JobPosting j join j.company c
             where c.source = :source and lower(c.boardSlug) = lower(:boardSlug) and lower(j.externalId) = lower(:externalId)
             """)
@@ -85,7 +85,7 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
     @Query("""
             select new com.jobtracker.jobs.JobListItem(
                      j.id, j.title, c.name, j.location, j.remote, j.url, coalesce(j.postedAt, j.firstSeenAt),
-                     j.roleFamily, j.seniority)
+                     j.roleFamily, j.seniority, case when j.postedAt is not null then true else false end)
             from JobPosting j join j.company c
             where c.source = :source and j.externalId = :externalId
             order by j.active desc, j.id desc
