@@ -30,6 +30,7 @@
         <p class="error" th:if="${emailMismatch}">That doesn't match your email. Nothing was deleted.</p>
         <button type="submit">Delete my account</button>
     </form>
+    <footer th:replace="~{fragments :: footer}"></footer>
 </main>
 </body>
 </html>

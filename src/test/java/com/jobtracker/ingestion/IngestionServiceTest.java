@@ -139,6 +139,23 @@ class IngestionServiceTest {
     }
 
     @Test
+    void aHeldBackEmptyBoardIsReportedAsSkippedNotSynced() {
+        Company acme = company("Acme", "acme");
+        company("Beta", "beta");
+        board.lists("acme", job("1"));
+        board.fails("beta", () -> new HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE));
+        service.syncAll();
+        Instant lastGood = reload(acme).getLastSuccessAt();
+        events.clear();
+
+        board.lists("acme");
+        service.syncAll();
+
+        assertThat(events).containsExactly(new SyncFinished(0, 1, 1));
+        assertThat(reload(acme).getLastSuccessAt()).isEqualTo(lastGood);
+    }
+
+    @Test
     void oneEmptyFetchClosesNothingButASecondInARowClosesAll() {
         Company acme = company("Acme", "acme");
         board.lists("acme", job("1"), job("2"));

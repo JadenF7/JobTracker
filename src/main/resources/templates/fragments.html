@@ -13,6 +13,8 @@
         button, select, input { font: inherit; }
         .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .card-label { display: none; }
+        footer.site { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.85rem; color: #555;
+                      display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
         @media (max-width: 40rem) {
             body { margin: 1rem auto; }
             h1 { font-size: 1.5rem; }
@@ -38,5 +40,11 @@
     </form>
     <a th:if="${signedInName == null}" th:href="@{/oauth2/authorization/google}">Sign in with Google</a>
 </header>
+<footer th:fragment="footer" class="site">
+    <a th:href="@{/privacy}">Privacy</a>
+    <a th:href="@{/terms}">Terms</a>
+    <a th:if="${contactEmail != null}" th:href="|mailto:${contactEmail}?subject=JobTracker%20feedback|">Send feedback</a>
+    <span>Jobs come from public Greenhouse, Lever and Ashby job boards.</span>
+</footer>
 </body>
 </html>

@@ -5,6 +5,7 @@ import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
 import com.jobtracker.locations.LocationCodes;
 import com.jobtracker.locations.WorkplaceType;
+import com.jobtracker.monitoring.SyncStatus;
 import com.jobtracker.search.InvalidSearchException;
 import com.jobtracker.search.SearchCriteria;
 import com.jobtracker.search.SearchFields;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,10 +39,13 @@ class JobController {
     private final SearchOptions options;
     private final UserService users;
 
-    JobController(JobSearch search, SearchOptions options, UserService users) {
+    private final SyncStatus syncStatus;
+
+    JobController(JobSearch search, SearchOptions options, UserService users, SyncStatus syncStatus) {
         this.search = search;
         this.options = options;
         this.users = users;
+        this.syncStatus = syncStatus;
     }
 
     @GetMapping("/")
@@ -64,6 +69,7 @@ class JobController {
 
         model.addAttribute("jobs", page.jobs());
         model.addAttribute("page", page);
+        model.addAttribute("updatedAgo", syncStatus.sinceLastSuccess().map(JobController::ago).orElse(null));
         model.addAttribute("newestUrl", without(request, "after", null));
         if (page.hasMore()) {
             model.addAttribute("nextUrl", url(request.getRequestURI(), request, Set.of("after"), null, null,
@@ -172,5 +178,18 @@ class JobController {
 
     private static String encode(String text) {
         return UriUtils.encode(text, StandardCharsets.UTF_8);
+    }
+
+    private static String ago(Duration age) {
+        if (age.toMinutes() < 1) {
+            return "just now";
+        }
+        if (age.toHours() < 1) {
+            return age.toMinutes() + " min ago";
+        }
+        if (age.toDays() < 1) {
+            return age.toHours() + " h ago";
+        }
+        return age.toDays() + " d ago";
     }
 }

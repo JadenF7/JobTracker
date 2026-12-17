@@ -58,6 +58,7 @@ jobs:
           test "$status" -ne 0
           echo "$output" | grep -q "Set DATABASE_URL"
           echo "$output" | grep -q "Set JOBTRACKER_BASE_URL"
+          echo "$output" | grep -q "Set JOBTRACKER_CONTACT_EMAIL"
 
       - name: Check the image starts with Render-style settings
         run: |
@@ -69,6 +70,7 @@ jobs:
             -e RESEND_API_KEY=re_ci_not_a_real_key \
             -e GOOGLE_CLIENT_ID=ci-client -e GOOGLE_CLIENT_SECRET=ci-secret \
             -e JOBTRACKER_ALLOWED_EMAILS=tester@example.com \
+            -e JOBTRACKER_CONTACT_EMAIL=help@example.com \
             -e JOBTRACKER_INGESTION_ENABLED=false -e JOBTRACKER_ALERTS_SENDER_ENABLED=false \
             jobtracker:ci
           for attempt in $(seq 1 60); do

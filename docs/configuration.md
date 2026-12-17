@@ -65,12 +65,14 @@ Copy `.env.example` to `jobtracker.env` and fill it in. Git and the Docker build
 | `JOBTRACKER_EMAIL_FROM` | `JobTracker <alerts@example.com>` | Alert sender, on a domain verified in Resend before deploying |
 | `RESEND_API_KEY` | | Sends alert emails |
 | `JOBTRACKER_ALLOWED_EMAILS` | `you@gmail.com,friend@gmail.com` | Google addresses allowed to sign in while the app is invite-only |
+| `JOBTRACKER_CONTACT_EMAIL` | `help@example.com` | Where feedback and privacy requests go. Shown in every page's footer and on the privacy page |
 
 Optional:
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `JOBTRACKER_INVITE_ONLY` | `true` in production, `false` elsewhere | When true, only `JOBTRACKER_ALLOWED_EMAILS` can sign in and every page except the ones below needs sign-in |
+| `JOBTRACKER_HEARTBEAT_URL` | none | An https ping URL, such as a Healthchecks.io check, called after each sync that synced any board. Ignored by the local profile, which uses `JOBTRACKER_LOCAL_HEARTBEAT_URL` instead. See [monitoring](deploy.md#monitoring) |
 | `PORT` | `8080` | Port the app listens on in production |
 
 ## Invite-only access
@@ -80,7 +82,7 @@ While JobTracker is in private testing, production runs invite-only:
 - Anonymous visitors land on `/welcome`, which explains that the app is invite-only and offers Google sign-in.
 - Google sign-in succeeds only for a verified address on `JOBTRACKER_ALLOWED_EMAILS`, compared without regard to case.
   Anyone else returns to `/welcome` with an explanation, and no account is created for them.
-- `/welcome`, `/livez`, `/readyz`, `/js/**`, `/error` and the unsubscribe links stay open, so every alert email can be
+- `/welcome`, `/privacy`, `/terms`, `/livez`, `/readyz`, `/js/**`, `/error` and the unsubscribe links stay open, so every alert email can be
   unsubscribed from without signing in.
 - Removing an address takes effect at the next sign-in. Sessions live in memory, and changing an environment variable on
   Render redeploys the app, so in practice everyone signs in again.
@@ -103,6 +105,21 @@ The `prod` profile also:
 
 `/livez` and `/readyz` are served on the main port, so a platform can check them without reaching the management
 port. The management server stays on `127.0.0.1:8081` unless `MANAGEMENT_ADDRESS` and `MANAGEMENT_PORT` say otherwise.
+
+The full report at `/actuator/health` on the management port adds `syncFreshness`. It is `DOWN` when no board has synced
+cleanly for `jobtracker.monitoring.stale-after` (1 hour), and `UNKNOWN` before the first sync. `/readyz` ignores it on
+purpose: stale job data is no reason to restart the app or stop serving it.
+
+Metrics at `/actuator/metrics/<name>` on the management port:
+
+| Metric | Meaning |
+|---|---|
+| `jobs.active` | Active job postings |
+| `sync.last.success.age` | Seconds since any board last synced cleanly, or -1 if none has |
+| `sync.boards.stale` | Active boards without a clean sync in 24 hours |
+| `sync.last.run.failed` | Boards that failed in the last sync run |
+| `alerts.pending` | Alert emails waiting to be sent |
+| `alerts.sent`, `alerts.failed` | Alert emails sent, and failed by outcome |
 
 ## Database connections
 

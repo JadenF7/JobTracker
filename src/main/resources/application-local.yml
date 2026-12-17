@@ -3,3 +3,5 @@ jobtracker:
   email:
     from: ${JOBTRACKER_EMAIL_FROM:JobTracker <onboarding@resend.dev>}
     delivery: LOG
+  monitoring:
+    heartbeat-url: ${JOBTRACKER_LOCAL_HEARTBEAT_URL:}

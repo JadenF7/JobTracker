@@ -122,6 +122,7 @@ class ProfileLoadingTest {
         settings.put("spring.datasource.username", "jobtracker");
         settings.put("spring.datasource.password", "not-real");
         settings.put("JOBTRACKER_ALLOWED_EMAILS", "ada@example.com");
+        settings.put("JOBTRACKER_CONTACT_EMAIL", "help@example.com");
         return settings;
     }
 

@@ -68,6 +68,8 @@ public class StartupConfigurationCheck implements ApplicationListener<Applicatio
         if (production) {
             checkTesters(environment, problems);
         }
+        checkContact(environment.getProperty("jobtracker.contact-email", "").strip(), production, problems);
+        checkHeartbeat(environment.getProperty("jobtracker.monitoring.heartbeat-url", "").strip(), problems);
 
         if (production) {
             List<String> missing = DATABASE.stream()
@@ -134,6 +136,29 @@ public class StartupConfigurationCheck implements ApplicationListener<Applicatio
         if (invalid > 0) {
             problems.add("JOBTRACKER_ALLOWED_EMAILS has " + invalid + (invalid == 1 ? " entry that is" : " entries that are")
                     + " not an email address. List full Google addresses, separated by commas.");
+        }
+    }
+
+    private static void checkContact(String contact, boolean production, List<String> problems) {
+        if (contact.isEmpty()) {
+            if (production) {
+                problems.add("Set JOBTRACKER_CONTACT_EMAIL to the address for feedback and privacy requests. "
+                        + "It appears in the footer and on the privacy page.");
+            }
+            return;
+        }
+        if (!ADDRESS.matcher(contact).matches()) {
+            problems.add("JOBTRACKER_CONTACT_EMAIL must be a plain email address, such as help@example.com.");
+        }
+    }
+
+    private static void checkHeartbeat(String url, List<String> problems) {
+        if (url.isEmpty()) {
+            return;
+        }
+        Optional<URI> uri = parse(url);
+        if (uri.isEmpty() || !"https".equalsIgnoreCase(uri.get().getScheme()) || uri.get().getHost() == null) {
+            problems.add("JOBTRACKER_HEARTBEAT_URL must be an https address, such as a Healthchecks.io ping URL.");
         }
     }
 

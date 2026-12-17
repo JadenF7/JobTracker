@@ -41,6 +41,7 @@
         <th:block th:if="${signedInName != null}"> · <a th:href="@{/applications}">My applications</a></th:block>
     </p>
     <p class="muted" th:text="|Error ${status}|">Error 404</p>
+    <footer th:replace="~{fragments :: footer}"></footer>
 </main>
 </body>
 </html>

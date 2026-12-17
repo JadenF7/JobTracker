@@ -67,7 +67,7 @@ class InviteOnlySecurityTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/livez", "/readyz", "/js/jobs.js"})
+    @ValueSource(strings = {"/livez", "/readyz", "/js/jobs.js", "/privacy", "/terms"})
     void healthChecksAndTheScriptStayOpen(String url) throws Exception {
         mvc.perform(get(url)).andExpect(status().isOk());
     }

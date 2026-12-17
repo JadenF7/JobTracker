@@ -97,6 +97,7 @@
         <strong id="matching-count" th:text="${page.total() == 1} ? '1 matching job' : (${#numbers.formatInteger(page.total(), 1, 'COMMA')} + ' matching jobs')">1,284 matching jobs</strong>
         <span th:unless="${page.continued()}" class="muted"><span id="loaded" th:text="${jobs.size()}">50</span> loaded</span>
         <span th:if="${page.continued()}" class="muted">Showing older jobs · <a th:href="${newestUrl}">Back to the newest</a></span>
+        <span th:if="${updatedAgo != null}" class="muted" th:text="|Latest job board sync ${updatedAgo}|">Latest job board sync 4 min ago</span>
     </p>
 
     <table id="jobs" class="cards" role="table" th:unless="${jobs.isEmpty()}" th:attr="data-hide-tracked=${filter.hideTracked()} ? 'true' : null">
@@ -137,6 +138,7 @@
     </table>
 
     <a id="load-more" class="load-more" th:if="${nextUrl != null}" th:href="${nextUrl}">Load more</a>
+    <footer th:replace="~{fragments :: footer}"></footer>
 </main>
 <script th:src="@{/js/jobs.js}" defer></script>
 </body>

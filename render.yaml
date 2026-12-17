@@ -26,6 +26,10 @@ services:
         sync: false
       - key: JOBTRACKER_ALLOWED_EMAILS
         sync: false
+      - key: JOBTRACKER_CONTACT_EMAIL
+        sync: false
+      - key: JOBTRACKER_HEARTBEAT_URL
+        sync: false
 
 databases:
   - name: jobtracker-db

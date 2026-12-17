@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -82,6 +84,54 @@ class AccountControllerTest {
         assertThat(jdbc.sql("SELECT user_id FROM applications").query(Long.class).list()).containsExactly(grace);
         assertThat(jdbc.sql("SELECT application_id FROM application_events").query(Long.class).list())
                 .containsOnly(graceApp).hasSize(2);
+    }
+
+    @Test
+    void deletingLeavesNoRowOfTheUserInAnyTable() throws Exception {
+        long company = jdbc.sql("INSERT INTO companies (name, source, board_slug) VALUES ('Acme', 'GREENHOUSE', 'acme') "
+                + "RETURNING id").query(Long.class).single();
+        long posting = jdbc.sql("""
+                INSERT INTO job_postings (company_id, external_id, title, url, role_family, seniority, classifier_version)
+                VALUES (?, '1', 'Engineer', 'https://acme.example/jobs/1', 'SOFTWARE', 'ENTRY', 1) RETURNING id""")
+                .params(company).query(Long.class).single();
+        for (long user : List.of(ada, grace)) {
+            long app = applications.track(user, posting);
+            applications.changeStatus(user, app, ApplicationStatus.APPLIED);
+            applications.updateNotes(user, app, "Recruiter is Sam");
+            jdbc.sql("INSERT INTO alert_subscriptions (user_id, role_families, unsubscribe_token) VALUES (?, '{SOFTWARE}', gen_random_uuid()::text)")
+                    .params(user).update();
+            jdbc.sql("INSERT INTO notification_log (user_id, job_posting_id, send_after) VALUES (?, ?, now())")
+                    .params(user, posting).update();
+        }
+
+        mvc.perform(post("/account/delete").with(asAda()).with(csrf()).param("confirmEmail", "ada@example.com"))
+                .andExpect(redirectedUrl("/"));
+
+        List<String> userTables = jdbc.sql("""
+                SELECT table_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND column_name = 'user_id' ORDER BY table_name""")
+                .query(String.class).list();
+        assertThat(userTables).contains("alert_subscriptions", "applications", "notification_log");
+        for (String table : userTables) {
+            assertThat(jdbc.sql("SELECT count(*) FROM " + table + " WHERE user_id = ?").params(ada)
+                    .query(Long.class).single()).as(table).isZero();
+            assertThat(jdbc.sql("SELECT count(*) FROM " + table + " WHERE user_id = ?").params(grace)
+                    .query(Long.class).single()).as(table).isEqualTo(1);
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM application_events").query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM users WHERE email = 'ada@example.com'").query(Long.class).single())
+                .isZero();
+    }
+
+    @Test
+    void everyTableThatPointsAtAUserOrTheirApplicationsIsDeletedWithThem() {
+        List<String> notCascading = jdbc.sql("""
+                SELECT c.conrelid::regclass || '.' || c.conname FROM pg_constraint c
+                WHERE c.contype = 'f' AND c.confrelid IN ('users'::regclass, 'applications'::regclass,
+                                                          'alert_subscriptions'::regclass)
+                  AND c.confdeltype <> 'c'""").query(String.class).list();
+
+        assertThat(notCascading).as("foreign keys that would leave a deleted user's data behind").isEmpty();
     }
 
     @Test
