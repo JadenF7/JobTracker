@@ -57,6 +57,33 @@ async function loadMore(link) {
     }
 }
 
+function removeTrackedRow(row) {
+    const next = row.nextElementSibling ?? row.previousElementSibling;
+    row.remove();
+    const count = document.getElementById('matching-count');
+    if (count) {
+        const total = Math.max(0, parseInt(count.textContent.replace(/[^0-9]/g, ''), 10) - 1);
+        count.textContent = total === 1 ? '1 matching job' : total.toLocaleString('en-US') + ' matching jobs';
+    }
+    const body = document.querySelector('#jobs tbody');
+    const loaded = document.getElementById('loaded');
+    if (loaded) {
+        loaded.textContent = body.rows.length;
+    }
+    const status = document.getElementById('track-status') ?? document.createElement('p');
+    status.id = 'track-status';
+    status.setAttribute('role', 'status');
+    status.tabIndex = -1;
+    status.textContent = body.rows.length === 0
+        ? 'Tracked. No more jobs to show here.'
+        : 'Tracked, and hidden from this list.';
+    if (!status.isConnected) {
+        document.getElementById('jobs').before(status);
+    }
+    const target = next?.querySelector('a') ?? document.getElementById('load-more') ?? status;
+    target.focus();
+}
+
 async function track(form) {
     const button = form.querySelector('button');
     button.disabled = true;
@@ -71,6 +98,10 @@ async function track(form) {
             throw new Error('HTTP ' + response.status);
         }
         const tracked = await response.json();
+        if (document.getElementById('jobs')?.dataset.hideTracked === 'true') {
+            removeTrackedRow(form.closest('tr'));
+            return;
+        }
         const link = document.createElement('a');
         link.href = tracked.url;
         link.textContent = 'Tracked';

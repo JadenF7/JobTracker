@@ -4,6 +4,7 @@ import com.jobtracker.IntegrationTest;
 import com.jobtracker.accounts.UserService;
 import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
+import com.jobtracker.locations.WorkplaceType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,9 @@ class AlertControllerTest {
     @Autowired
     private JdbcClient jdbc;
 
+    @Autowired
+    private com.jobtracker.search.SearchOptions options;
+
     private MockMvc mvc;
     private long ada;
     private long grace;
@@ -46,6 +50,7 @@ class AlertControllerTest {
     void setUp() {
         jdbc.sql("TRUNCATE users RESTART IDENTITY CASCADE").update();
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        options.refresh();
         ada = users.recordSignIn("google-ada", "ada@example.com", "Ada").getId();
         grace = users.recordSignIn("google-grace", "grace@example.com", "Grace").getId();
     }
@@ -102,8 +107,8 @@ class AlertControllerTest {
         long id = alerts.create(ada, search(RoleFamily.SOFTWARE).withPlaces(List.of("CA"), List.of("TX"), false));
 
         String html = page(get("/alerts/{id}/edit", id).with(asAda()));
-        assertThat(html).contains("name=\"country\" value=\"CA\"", "name=\"state\" value=\"TX\"",
-                "name=\"excludeNationwide\" value=\"true\"");
+        assertThat(html).containsPattern("value=\"CA\"\\s+selected").containsPattern("value=\"TX\"\\s+selected")
+                .containsPattern("name=\"excludeNationwide\" value=\"true\"\\s+checked");
         mvc.perform(post("/alerts/{id}", id).with(asAda()).with(csrf()).param("role", "DATA")
                         .param("country", "CA").param("state", "TX").param("excludeNationwide", "true"))
                 .andExpect(redirectedUrl("/alerts"));
@@ -114,6 +119,37 @@ class AlertControllerTest {
         assertThat(saved.includeNationwideRemote()).isFalse();
         assertThat(page(get("/alerts").with(asAda()))).contains("In Canada or the US (Texas)")
                 .doesNotContain("including remote jobs");
+    }
+
+    @Test
+    void companiesAndWorkplacesAreSavedAndListedByName() throws Exception {
+        long globex = jdbc.sql("INSERT INTO companies (name, source, board_slug) VALUES ('Globex', 'LEVER', 'globex') RETURNING id")
+                .query(Long.class).single();
+        mvc.perform(post("/alerts").with(asAda()).with(csrf()).param("role", "SOFTWARE")
+                        .param("company", String.valueOf(globex)).param("workplace", "REMOTE", "HYBRID"))
+                .andExpect(redirectedUrl("/alerts"));
+
+        SavedSearch saved = alerts.list(ada).getFirst().search();
+        assertThat(saved.companies()).containsExactly(globex);
+        assertThat(saved.workplaces()).containsExactlyInAnyOrder(WorkplaceType.REMOTE, WorkplaceType.HYBRID);
+        assertThat(page(get("/alerts").with(asAda()))).contains("Remote or Hybrid · At Globex");
+        assertThat(page(get("/alerts/{id}/edit", alerts.list(ada).getFirst().id()).with(asAda())))
+                .containsPattern("value=\"" + globex + "\"\\s+selected");
+    }
+
+    @Test
+    void anOlderLocationTextSearchStillShowsItsTextAndKeepsMatchingTheSameWay() throws Exception {
+        long id = alerts.create(ada, new SavedSearch(Set.of(RoleFamily.SOFTWARE), Set.of(), true, List.of(),
+                List.of("New York"), true, AlertFrequency.INSTANT));
+
+        String form = page(get("/alerts/{id}/edit", id).with(asAda()));
+        assertThat(form).contains("name=\"locations\" value=\"New York\"")
+                .containsPattern("name=\"remote\" value=\"true\"\\s+checked");
+        mvc.perform(post("/alerts/{id}", id).with(asAda()).with(csrf()).param("role", "SOFTWARE")
+                        .param("locations", "New York").param("remote", "true"))
+                .andExpect(redirectedUrl("/alerts"));
+        assertThat(alerts.get(ada, id).locations()).containsExactly("New York");
+        assertThat(alerts.get(ada, id).remoteOnly()).isTrue();
     }
 
     @Test
@@ -216,7 +252,7 @@ class AlertControllerTest {
     void theJobsPageOffersToSaveTheCurrentFiltersAndTheFormIsPrefilled() throws Exception {
         String jobs = page(get("/").param("role", "SOFTWARE").param("level", "ENTRY").param("excludeUnstated", "true")
                 .with(asAda()));
-        assertThat(jobs).contains("/alerts/new?role=SOFTWARE&amp;level=ENTRY&amp;excludeUnstated=true&amp;remote=false",
+        assertThat(jobs).contains("/alerts/new?role=SOFTWARE&amp;level=ENTRY&amp;excludeUnstated=true",
                 "Save this search as an alert");
         assertThat(page(get("/"))).doesNotContain("Save this search as an alert");
 

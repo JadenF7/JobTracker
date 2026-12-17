@@ -2,6 +2,7 @@ package com.jobtracker.jobs;
 
 import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
+import com.jobtracker.locations.WorkplaceType;
 import com.jobtracker.search.SearchSql;
 import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,10 +31,18 @@ public class JobSearch {
     }
 
     public JobPage search(JobFilter filter, JobCursor after) {
+        return search(filter, after, null);
+    }
+
+    public JobPage search(JobFilter filter, JobCursor after, Long viewerId) {
         SearchSql.Condition condition = SearchSql.where(filter.criteria());
         Map<String, Object> params = new LinkedHashMap<>(condition.params());
         Instant postedSince = filter.postedSince(Instant.now());
         String where = condition.sql();
+        if (filter.hideTracked() && viewerId != null) {
+            where += "\n  AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_posting_id = p.id AND a.user_id = :viewer)";
+            params.put("viewer", viewerId);
+        }
         if (postedSince != null) {
             where += "\n  AND coalesce(p.posted_at, p.first_seen_at) >= :postedSince";
             params.put("postedSince", Timestamp.from(postedSince));
@@ -47,7 +56,8 @@ public class JobSearch {
         }
         List<JobListItem> rows = jdbc.sql("""
                         SELECT p.id, p.title, c.name, p.location, p.remote, p.url,
-                               coalesce(p.posted_at, p.first_seen_at) AS sorted_at, p.role_family, p.seniority
+                               coalesce(p.posted_at, p.first_seen_at) AS sorted_at, p.role_family, p.seniority,
+                               p.posted_at IS NOT NULL AS board_dated, p.workplace_type
                         FROM job_postings p JOIN companies c ON c.id = p.company_id
                         WHERE %s
                         ORDER BY coalesce(p.posted_at, p.first_seen_at) DESC, p.id DESC
@@ -58,7 +68,9 @@ public class JobSearch {
                 .query((rs, n) -> new JobListItem(rs.getLong("id"), rs.getString("title"), rs.getString("name"),
                         rs.getString("location"), rs.getBoolean("remote"), rs.getString("url"),
                         rs.getTimestamp("sorted_at").toInstant(), RoleFamily.valueOf(rs.getString("role_family")),
-                        Seniority.valueOf(rs.getString("seniority"))))
+                        Seniority.valueOf(rs.getString("seniority")), rs.getBoolean("board_dated"),
+                        rs.getString("workplace_type") == null ? null
+                                : WorkplaceType.valueOf(rs.getString("workplace_type"))))
                 .list();
         boolean more = rows.size() > PAGE_SIZE;
         List<JobListItem> shown = more ? rows.subList(0, PAGE_SIZE) : rows;

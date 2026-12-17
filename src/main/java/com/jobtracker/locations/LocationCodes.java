@@ -1,5 +1,7 @@
 package com.jobtracker.locations;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 public final class LocationCodes {
@@ -19,6 +21,10 @@ public final class LocationCodes {
 
     public static String usStateName(String code) {
         return Places.stateDisplayName(code).orElse(code);
+    }
+
+    public static List<String> usStatesByName() {
+        return Places.stateCodes().stream().sorted(Comparator.comparing(LocationCodes::usStateName)).toList();
     }
 
     public static boolean isUsState(String code) {

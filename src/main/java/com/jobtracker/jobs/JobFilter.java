@@ -10,9 +10,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-public record JobFilter(SearchCriteria criteria, Integer postedWithinDays) {
+public record JobFilter(SearchCriteria criteria, Integer postedWithinDays, boolean hideTracked) {
 
     public static final int MAX_POSTED_WITHIN_DAYS = 365;
+    public static final List<Integer> POSTED_WITHIN_PRESETS = List.of(1, 3, 7, 14, 30);
 
     public static final Set<RoleFamily> SHOWN_ROLES = SearchCriteria.SHOWN_ROLES;
     public static final Set<Seniority> STATED_LEVELS = SearchCriteria.STATED_LEVELS;
@@ -24,9 +25,13 @@ public record JobFilter(SearchCriteria criteria, Integer postedWithinDays) {
         }
     }
 
+    public JobFilter(SearchCriteria criteria, Integer postedWithinDays) {
+        this(criteria, postedWithinDays, false);
+    }
+
     public JobFilter(Set<RoleFamily> roles, Set<Seniority> levels, boolean remoteOnly, boolean includeUnstatedLevel,
                      Integer postedWithinDays) {
-        this(criteria(roles, levels, remoteOnly, includeUnstatedLevel), postedWithinDays);
+        this(criteria(roles, levels, remoteOnly, includeUnstatedLevel), postedWithinDays, false);
     }
 
     private static SearchCriteria criteria(Set<RoleFamily> roles, Set<Seniority> levels, boolean remoteOnly,
@@ -58,7 +63,7 @@ public record JobFilter(SearchCriteria criteria, Integer postedWithinDays) {
     }
 
     public boolean isUnfiltered() {
-        return criteria.isUnfiltered() && postedWithinDays == null;
+        return criteria.isUnfiltered() && postedWithinDays == null && !hideTracked;
     }
 
     Instant postedSince(Instant now) {

@@ -8,9 +8,20 @@
     <style>
         .tag { font-size: 0.75rem; padding: 0 0.35rem; border: 1px solid #999; border-radius: 0.25rem; }
         main > nav { margin-bottom: 1rem; }
-        form { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; margin-bottom: 1.5rem; }
+        form.filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-start; margin-bottom: 1rem; }
         fieldset { border: 1px solid #ddd; border-radius: 0.25rem; padding: 0.4rem 0.75rem; }
         fieldset label { margin-right: 0.75rem; white-space: nowrap; }
+        .field { display: flex; flex-direction: column; gap: 0.2rem; }
+        .field.keywords { flex-basis: 100%; }
+        .field.keywords input { font: inherit; padding: 0.35rem; max-width: 32rem; }
+        .where { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+        .where .hint { flex-basis: 100%; }
+        .nationwide { border: none; padding: 0; }
+        select[multiple] { min-width: 12rem; }
+        .hint { font-size: 0.8rem; color: #777; margin: 0; max-width: 40rem; }
+        .actions { flex-basis: 100%; }
+        .chips { display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: center; margin-bottom: 1rem; }
+        .chip { border: 1px solid #999; border-radius: 1rem; padding: 0.1rem 0.6rem; text-decoration: none; color: inherit; }
         td form { display: inline; margin: 0; }
         .results { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; }
         .load-more { display: block; width: fit-content; margin: 1.5rem auto; }
@@ -25,44 +36,37 @@
         <a th:href="@{/?level=ENTRY&amp;level=INTERN&amp;excludeUnstated=true&amp;postedWithin=7}">Early career, posted this week</a>
     </nav>
 
-    <form method="get" th:action="@{/}">
-        <fieldset>
-            <legend>Role</legend>
-            <label th:each="role : ${roleOptions}">
-                <input type="checkbox" name="role" th:value="${role.name()}" th:checked="${filter.roles().contains(role)}">
-                <span th:text="${role.label()}">Software</span>
-            </label>
-        </fieldset>
-        <fieldset>
-            <legend>Level</legend>
-            <label th:each="level : ${levelOptions}">
-                <input type="checkbox" name="level" th:value="${level.name()}" th:checked="${filter.levels().contains(level)}">
-                <span th:text="${level.label()}">Entry</span>
-            </label>
-            <label>
-                <input type="checkbox" name="excludeUnstated" value="true" th:checked="${!filter.includeUnstatedLevel()}">
-                Hide jobs with no level stated
-            </label>
-        </fieldset>
-        <label>
-            <input type="checkbox" name="remote" value="true" th:checked="${filter.remoteOnly()}">
-            Remote only
+    <form method="get" th:action="@{/}" class="filters">
+        <th:block th:replace="~{search-fields :: fields(${fields}, ${choices}, 'Role')}"></th:block>
+        <div class="field">
+            <label for="postedWithin">Posted or added</label>
+            <select id="postedWithin" name="postedWithin">
+                <option value="">Any time</option>
+                <option th:each="days : ${postedWithinOptions}" th:value="${days}"
+                        th:text="${days == 1} ? 'Past 24 hours' : |Past ${days} days|"
+                        th:selected="${filter.postedWithinDays() == days}">Past 7 days</option>
+            </select>
+        </div>
+        <label th:if="${signedInName != null}">
+            <input type="checkbox" name="hideTracked" value="true" th:checked="${filter.hideTracked()}">
+            Hide jobs I'm tracking
         </label>
-        <label>
-            Posted in the last
-            <input type="number" name="postedWithin" min="1" th:max="${maxPostedWithin}" placeholder="any"
-                   th:value="${filter.postedWithinDays()}" style="width: 4.5rem">
-            days
-        </label>
-        <button type="submit">Filter</button>
-        <a th:href="@{/}" th:unless="${filter.isUnfiltered()}">Clear filters</a>
-        <a th:if="${signedInName != null}"
-           th:href="@{/alerts/new(role=${filter.roles()},level=${filter.levels()},excludeUnstated=${!filter.includeUnstatedLevel()},remote=${filter.remoteOnly()})}">Save this search as an alert</a>
+        <div class="actions">
+            <button type="submit">Show jobs</button>
+        </div>
     </form>
+
+    <div class="chips" th:unless="${chips.isEmpty()}" aria-label="Active filters">
+        <a th:each="chip : ${chips}" class="chip" th:href="${chip.removeUrl()}"
+           th:attr="aria-label=|Remove filter: ${chip.label()}|"><span th:text="${chip.label()}">Texas</span> ×</a>
+        <a th:href="@{/}">Clear all</a>
+        <a th:if="${signedInName != null}" th:href="${saveSearchUrl}">Save this search as an alert</a>
+    </div>
 
     <p th:if="${jobs.isEmpty() and page.continued()}">No more jobs match. <a th:href="${newestUrl}">Back to the newest jobs</a></p>
     <p th:if="${jobs.isEmpty() and !page.continued() and filter.isUnfiltered()}">No jobs yet. The first sync runs about 10 seconds after the app starts.</p>
-    <p th:if="${jobs.isEmpty() and !page.continued() and !filter.isUnfiltered()}">No jobs match these filters.</p>
+    <p th:if="${jobs.isEmpty() and !page.continued() and !filter.isUnfiltered()}">No jobs match these filters.
+        Try removing a filter above, or pick a longer posting window.</p>
 
     <p class="results" th:if="${!jobs.isEmpty() or page.continued()}" aria-live="polite">
         <strong id="matching-count" th:text="${page.total() == 1} ? '1 matching job' : (${#numbers.formatInteger(page.total(), 1, 'COMMA')} + ' matching jobs')">1,284 matching jobs</strong>
@@ -70,7 +74,7 @@
         <span th:if="${page.continued()}" class="muted">Showing older jobs · <a th:href="${newestUrl}">Back to the newest</a></span>
     </p>
 
-    <table id="jobs" th:unless="${jobs.isEmpty()}">
+    <table id="jobs" th:unless="${jobs.isEmpty()}" th:attr="data-hide-tracked=${filter.hideTracked()} ? 'true' : null">
         <thead>
         <tr>
             <th>Title</th>
@@ -78,7 +82,7 @@
             <th>Location</th>
             <th>Role</th>
             <th>Level</th>
-            <th>Posted</th>
+            <th>Date</th>
             <th th:if="${signedInName != null}"></th>
         </tr>
         </thead>
@@ -89,11 +93,11 @@
             <td>
                 <span th:text="${job.location}" th:unless="${job.location == null}">San Francisco, CA</span>
                 <span class="muted" th:if="${job.location == null}">Not listed</span>
-                <span class="tag" th:if="${job.remote}">Remote</span>
+                <span class="tag" th:if="${job.workplaceLabel() != null}" th:text="${job.workplaceLabel()}">Remote</span>
             </td>
             <td th:text="${job.roleFamily.label()}">Software</td>
             <td th:text="${job.seniority.label()}" th:classappend="${job.seniority.name() == 'NOT_STATED'} ? 'muted'">Entry</td>
-            <td th:text="${job.postedAgo()}" th:title="${job.postedAt}">5 min ago</td>
+            <td th:text="${job.dateLabel()}" th:title="${job.postedAt}">Posted 5 min ago</td>
             <td th:if="${signedInName != null}">
                 <a th:if="${trackedApplications.containsKey(job.id)}"
                    th:href="@{/applications/{id}(id=${trackedApplications.get(job.id)})}">Tracked</a>

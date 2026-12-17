@@ -150,7 +150,7 @@ class JobControllerTest {
                 .containsPattern("value=\"DATA\"\\s+checked")
                 .containsPattern("value=\"ENTRY\"\\s+checked")
                 .doesNotContainPattern("value=\"SOFTWARE\"\\s+checked")
-                .contains("Clear filters", "No jobs match these filters");
+                .contains("Clear all", "No jobs match these filters");
     }
 
     @Test

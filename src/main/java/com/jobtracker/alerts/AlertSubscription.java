@@ -2,6 +2,7 @@ package com.jobtracker.alerts;
 
 import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
+import com.jobtracker.locations.WorkplaceType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -67,6 +68,14 @@ class AlertSubscription {
     @Column(nullable = false)
     private boolean includeNationwideRemote;
 
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false, columnDefinition = "bigint[]")
+    private Long[] companyIds;
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false, columnDefinition = "text[]")
+    private String[] workplaceTypes;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AlertFrequency frequency;
@@ -100,6 +109,8 @@ class AlertSubscription {
         countries = search.countries().toArray(String[]::new);
         usStates = search.usStates().toArray(String[]::new);
         includeNationwideRemote = search.includeNationwideRemote();
+        companyIds = search.companies().toArray(Long[]::new);
+        workplaceTypes = names(search.workplaces());
         frequency = search.frequency();
     }
 
@@ -111,7 +122,9 @@ class AlertSubscription {
                 List.of(keywords),
                 List.of(locations),
                 remoteOnly,
-                frequency).withPlaces(List.of(countries), List.of(usStates), includeNationwideRemote);
+                frequency).withPlaces(List.of(countries), List.of(usStates), includeNationwideRemote)
+                .withCompaniesAndWorkplaces(List.of(companyIds),
+                        Arrays.stream(workplaceTypes).map(WorkplaceType::valueOf).toList());
     }
 
     Long getUserId() {

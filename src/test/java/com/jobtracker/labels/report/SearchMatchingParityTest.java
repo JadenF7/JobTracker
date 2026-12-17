@@ -6,6 +6,7 @@ import com.jobtracker.alerts.AlertFrequency;
 import com.jobtracker.alerts.AlertMatcher;
 import com.jobtracker.alerts.AlertService;
 import com.jobtracker.alerts.SavedSearch;
+import com.jobtracker.locations.WorkplaceType;
 import com.jobtracker.jobs.JobCursor;
 import com.jobtracker.jobs.JobFilter;
 import com.jobtracker.jobs.JobPage;
@@ -129,6 +130,40 @@ class SearchMatchingParityTest {
     }
 
     @Test
+    void companyAndWorkplaceFiltersAgreeEverywhere() throws Exception {
+        long acme = company;
+        long globex = jdbc.sql("""
+                        INSERT INTO companies (name, source, board_slug, first_synced_at)
+                        VALUES ('Globex', 'LEVER', 'globex', ?) RETURNING id""")
+                .param(Timestamp.from(WATERMARK.minusSeconds(86_400))).query(Long.class).single();
+        long acmeRemote = posting("Backend Engineer", "SOFTWARE", "ENTRY", "Remote - US", true);
+        workplace(acmeRemote, "REMOTE");
+        long acmeHybrid = posting("Data Engineer", "DATA", "MID", "Austin, TX", false);
+        workplace(acmeHybrid, "HYBRID");
+        long acmeUnknown = posting("Platform Engineer", "SOFTWARE", "SENIOR", "Somewhere", false);
+        company = globex;
+        long globexOnSite = posting("Backend Engineer", "SOFTWARE", "ENTRY", "Denver, CO", false);
+        workplace(globexOnSite, "ON_SITE");
+        long globexRemote = posting("ML Engineer", "AI_ML", "MID", "Remote", true);
+        workplace(globexRemote, "REMOTE");
+
+        Set<RoleFamily> tech = Set.of(SOFTWARE, AI_ML, DATA);
+        subscribeTo(tech, List.of(acme), List.of());
+        subscribeTo(tech, List.of(), List.of(WorkplaceType.REMOTE));
+        subscribeTo(tech, List.of(acme, globex), List.of(WorkplaceType.HYBRID, WorkplaceType.ON_SITE));
+        subscribeTo(Set.of(SOFTWARE), List.of(globex), List.of(WorkplaceType.REMOTE));
+
+        Map<String, Set<Long>> alerts = alertMatches();
+
+        assertThat(alerts.get("Saved search 1")).containsExactlyInAnyOrder(acmeRemote, acmeHybrid, acmeUnknown);
+        assertThat(alerts.get("Saved search 2")).containsExactlyInAnyOrder(acmeRemote, globexRemote);
+        assertThat(alerts.get("Saved search 3")).containsExactlyInAnyOrder(acmeHybrid, globexOnSite);
+        assertThat(alerts).doesNotContainKey("Saved search 4");
+        assertThat(evaluationMatches()).isEqualTo(alerts);
+        assertThat(browseMatches()).isEqualTo(alerts);
+    }
+
+    @Test
     void placeFiltersAgreeAcrossManyBrowsePages() throws Exception {
         Set<Long> texas = new TreeSet<>();
         for (int i = 0; i < 130; i++) {
@@ -238,6 +273,20 @@ class SearchMatchingParityTest {
                         INSERT INTO job_posting_locations (job_posting_id, position, country_code, region_code, source)
                         VALUES (?, (SELECT count(*) FROM job_posting_locations WHERE job_posting_id = ?), ?, ?, 'TEXT')""")
                 .params(posting, posting, country, region).update();
+    }
+
+    private void workplace(long posting, String workplaceType) {
+        jdbc.sql("UPDATE job_postings SET workplace_type = ? WHERE id = ?").params(workplaceType, posting).update();
+    }
+
+    private void subscribeTo(Set<RoleFamily> roles, List<Long> companies, List<WorkplaceType> workplaces) {
+        int n = searchByUser.size() + 1;
+        long user = users.recordSignIn("google-" + n, "user" + n + "@example.com", "User " + n).getId();
+        long id = alerts.create(user, new SavedSearch(roles, Set.of(), true, List.of(), List.of(), false,
+                AlertFrequency.INSTANT).withCompaniesAndWorkplaces(companies, workplaces));
+        jdbc.sql("UPDATE alert_subscriptions SET created_at = ? WHERE id = ?")
+                .params(Timestamp.from(WATERMARK.minusSeconds(3_600)), id).update();
+        searchByUser.put(user, "Saved search " + id);
     }
 
     private void scope(long posting, String remoteScope, String... remoteCountries) {

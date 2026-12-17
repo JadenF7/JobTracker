@@ -5,6 +5,7 @@ import com.jobtracker.alerts.SavedSearch;
 import com.jobtracker.labels.Labels;
 import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
+import com.jobtracker.locations.WorkplaceType;
 
 import java.sql.Array;
 import java.sql.Connection;
@@ -56,7 +57,7 @@ final class PostingSource {
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT p.id, c.name, p.title, p.location, p.remote, p.first_seen_at,
                        p.role_family, p.seniority, p.classifier_version, p.remote_scope,
-                       p.remote_countries
+                       p.remote_countries, p.company_id, p.workplace_type
                 FROM job_postings p
                 JOIN companies c ON c.id = p.company_id
                 WHERE p.active
@@ -72,7 +73,9 @@ final class PostingSource {
                                     Seniority.valueOf(rs.getString("seniority"))),
                             rs.getInt("classifier_version"), places.getOrDefault(rs.getLong("id"), List.of()),
                             rs.getString("remote_scope"),
-                            Set.copyOf(strings(rs.getArray("remote_countries")))));
+                            Set.copyOf(strings(rs.getArray("remote_countries"))), rs.getLong("company_id"),
+                            rs.getString("workplace_type") == null ? null
+                                    : WorkplaceType.valueOf(rs.getString("workplace_type"))));
                 }
             }
         }
@@ -83,7 +86,7 @@ final class PostingSource {
         List<NamedSearch> searches = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT id, role_families, seniorities, include_unstated_level, keywords, locations, remote_only,
-                       countries, us_states, include_nationwide_remote
+                       countries, us_states, include_nationwide_remote, company_ids, workplace_types
                 FROM alert_subscriptions
                 ORDER BY id""");
              ResultSet rs = statement.executeQuery()) {
@@ -96,7 +99,9 @@ final class PostingSource {
                         strings(rs.getArray("locations")),
                         rs.getBoolean("remote_only"),
                         AlertFrequency.INSTANT).withPlaces(strings(rs.getArray("countries")),
-                        strings(rs.getArray("us_states")), rs.getBoolean("include_nationwide_remote"));
+                        strings(rs.getArray("us_states")), rs.getBoolean("include_nationwide_remote"))
+                        .withCompaniesAndWorkplaces(Arrays.asList((Long[]) rs.getArray("company_ids").getArray()),
+                                List.copyOf(enums(rs.getArray("workplace_types"), WorkplaceType.class)));
                 searches.add(new NamedSearch("Saved search " + rs.getLong("id"), search));
             }
         }

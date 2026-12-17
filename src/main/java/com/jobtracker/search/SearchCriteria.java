@@ -3,6 +3,7 @@ package com.jobtracker.search;
 import com.jobtracker.labels.RoleFamily;
 import com.jobtracker.labels.Seniority;
 import com.jobtracker.locations.LocationCodes;
+import com.jobtracker.locations.WorkplaceType;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -23,11 +24,15 @@ import java.util.stream.Collectors;
 public record SearchCriteria(Set<RoleFamily> roles, Set<Seniority> levels, boolean includeUnstatedLevel,
                              List<String> keywords, List<String> locationText, boolean remoteOnly,
                              SortedSet<String> countries, SortedSet<String> usStates,
-                             boolean includeNationwideRemote) {
+                             boolean includeNationwideRemote, SortedSet<Long> companies,
+                             Set<WorkplaceType> workplaces) {
 
     public static final int MAX_TERMS = 10;
     public static final int MAX_TERM_LENGTH = 60;
     public static final int MAX_PLACES = 60;
+    public static final int MAX_COMPANIES = 60;
+    public static final Set<WorkplaceType> WORKPLACE_CHOICES =
+            Collections.unmodifiableSet(EnumSet.of(WorkplaceType.REMOTE, WorkplaceType.HYBRID, WorkplaceType.ON_SITE));
     public static final Set<RoleFamily> SHOWN_ROLES =
             Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(RoleFamily.OTHER)));
     public static final Set<Seniority> STATED_LEVELS =
@@ -43,17 +48,30 @@ public record SearchCriteria(Set<RoleFamily> roles, Set<Seniority> levels, boole
         locationText = terms(locationText, "locations");
         countries = codes(countries, LocationCodes::isCountry, "country", "countries");
         usStates = codes(usStates, LocationCodes::isUsState, "US state", "US states");
+        companies = companyIds(companies);
+        workplaces = Collections.unmodifiableSet(copy(workplaces, WorkplaceType.class));
+        if (!WORKPLACE_CHOICES.containsAll(workplaces)) {
+            throw new InvalidSearchException("Pick remote, hybrid or on-site.");
+        }
     }
 
     public SearchCriteria(Set<RoleFamily> roles, Set<Seniority> levels, boolean includeUnstatedLevel,
                           List<String> keywords, List<String> locationText, boolean remoteOnly) {
-        this(roles, levels, includeUnstatedLevel, keywords, locationText, remoteOnly, null, null, true);
+        this(roles, levels, includeUnstatedLevel, keywords, locationText, remoteOnly, null, null, true, null, null);
     }
 
     public SearchCriteria withPlaces(Collection<String> countries, Collection<String> usStates,
                                      boolean includeNationwideRemote) {
         return new SearchCriteria(roles, levels, includeUnstatedLevel, keywords, locationText, remoteOnly,
-                tidied(countries), tidied(usStates), includeNationwideRemote);
+                tidied(countries), tidied(usStates), includeNationwideRemote, this.companies, this.workplaces);
+    }
+
+    public SearchCriteria withCompaniesAndWorkplaces(Collection<Long> companies, Collection<WorkplaceType> workplaces) {
+        return new SearchCriteria(roles, levels, includeUnstatedLevel, keywords, locationText, remoteOnly, countries,
+                usStates, includeNationwideRemote, companies == null ? null : new TreeSet<>(companies.stream()
+                .filter(java.util.Objects::nonNull).toList()),
+                workplaces == null ? null : workplaces.stream().filter(java.util.Objects::nonNull)
+                        .collect(Collectors.toCollection(() -> EnumSet.noneOf(WorkplaceType.class))));
     }
 
     public Set<RoleFamily> rolesToShow() {
@@ -92,7 +110,8 @@ public record SearchCriteria(Set<RoleFamily> roles, Set<Seniority> levels, boole
 
     public boolean isUnfiltered() {
         return roles.isEmpty() && levels.isEmpty() && includeUnstatedLevel && keywords.isEmpty()
-                && locationText.isEmpty() && !remoteOnly && !filtersByPlace();
+                && locationText.isEmpty() && !remoteOnly && !filtersByPlace() && companies.isEmpty()
+                && workplaces.isEmpty();
     }
 
     public boolean matches(SearchCandidate posting) {
@@ -101,6 +120,8 @@ public record SearchCriteria(Set<RoleFamily> roles, Set<Seniority> levels, boole
                 && containsAny(posting.title(), keywords)
                 && containsAny(posting.location(), locationText)
                 && (!remoteOnly || posting.remote())
+                && (companies.isEmpty() || companies.contains(posting.companyId()))
+                && (workplaces.isEmpty() || workplaces.contains(posting.workplaceType()))
                 && matchesPlace(posting);
     }
 
@@ -187,6 +208,25 @@ public record SearchCriteria(Set<RoleFamily> roles, Set<Seniority> levels, boole
             throw new InvalidSearchException("Pick at most " + MAX_PLACES + " " + plural + ".");
         }
         return Collections.unmodifiableSortedSet(codes);
+    }
+
+    private static SortedSet<Long> companyIds(Collection<Long> raw) {
+        SortedSet<Long> ids = new TreeSet<>();
+        if (raw != null) {
+            for (Long id : raw) {
+                if (id == null) {
+                    continue;
+                }
+                if (id <= 0) {
+                    throw new InvalidSearchException("Unknown company.");
+                }
+                ids.add(id);
+            }
+        }
+        if (ids.size() > MAX_COMPANIES) {
+            throw new InvalidSearchException("Pick at most " + MAX_COMPANIES + " companies.");
+        }
+        return Collections.unmodifiableSortedSet(ids);
     }
 
     private static <E extends Enum<E>> Set<E> copy(Collection<E> values, Class<E> type) {

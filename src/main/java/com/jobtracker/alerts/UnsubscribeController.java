@@ -1,5 +1,6 @@
 package com.jobtracker.alerts;
 
+import com.jobtracker.search.SearchOptions;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,9 +24,11 @@ class UnsubscribeController {
     private static final Logger log = LoggerFactory.getLogger(UnsubscribeController.class);
 
     private final AlertService alerts;
+    private final SearchOptions options;
 
-    UnsubscribeController(AlertService alerts) {
+    UnsubscribeController(AlertService alerts, SearchOptions options) {
         this.alerts = alerts;
+        this.options = options;
     }
 
     @GetMapping(PATH)
@@ -38,6 +41,7 @@ class UnsubscribeController {
         }
         model.addAttribute("state", "confirm");
         model.addAttribute("searches", searches);
+        model.addAttribute("companyNames", options.companyNames());
         model.addAttribute("tokens", unique);
         return "unsubscribe";
     }
