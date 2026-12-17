@@ -24,7 +24,7 @@ class SecurityConfig {
                         requests.requestMatchers(HttpMethod.GET, "/").permitAll();
                     }
                     requests
-                            .requestMatchers(HttpMethod.GET, "/welcome", "/js/**").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/welcome", "/privacy", "/terms", "/js/**").permitAll()
                             .requestMatchers(EndpointRequest.toAdditionalPaths(WebServerNamespace.SERVER, HealthEndpoint.class))
                             .permitAll()
                             .requestMatchers(EndpointRequest.toAnyEndpoint()).permitAll()

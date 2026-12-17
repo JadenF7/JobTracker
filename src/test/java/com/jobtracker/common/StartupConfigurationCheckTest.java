@@ -58,6 +58,38 @@ class StartupConfigurationCheckTest {
     }
 
     @Test
+    void productionNeedsAContactAddressForFeedbackAndPrivacyRequests() {
+        assertThat(StartupConfigurationCheck.problems(production().withProperty("jobtracker.contact-email", " ")))
+                .singleElement().asString().startsWith("Set JOBTRACKER_CONTACT_EMAIL");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"help", "JobTracker <help@example.com>", "help@localhost"})
+    void aContactAddressMustBeAPlainEmailAddressAnywhere(String contact) {
+        MockEnvironment local = withGoogle(new MockEnvironment())
+                .withProperty("jobtracker.base-url", "http://localhost:8080")
+                .withProperty("jobtracker.email.from", "alerts@example.com")
+                .withProperty("jobtracker.email.delivery", "LOG")
+                .withProperty("jobtracker.contact-email", contact);
+
+        assertThat(StartupConfigurationCheck.problems(local))
+                .containsExactly("JOBTRACKER_CONTACT_EMAIL must be a plain email address, such as help@example.com.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://hc-ping.com/abc", "hc-ping.com/abc", "https://", "not a url"})
+    void aHeartbeatUrlMustBeHttps(String url) {
+        assertThat(StartupConfigurationCheck.problems(production().withProperty("jobtracker.monitoring.heartbeat-url", url)))
+                .singleElement().asString().startsWith("JOBTRACKER_HEARTBEAT_URL must be an https address");
+    }
+
+    @Test
+    void theHeartbeatIsOptionalAndAcceptsAnHttpsPingUrl() {
+        assertThat(StartupConfigurationCheck.problems(production()
+                .withProperty("jobtracker.monitoring.heartbeat-url", "https://hc-ping.com/0f1e2d3c"))).isEmpty();
+    }
+
+    @Test
     void productionReportsEachMissingDatabaseSettingTogether() {
         MockEnvironment environment = production()
                 .withProperty("spring.datasource.username", "")
@@ -183,7 +215,8 @@ class StartupConfigurationCheckTest {
                 .withProperty("jobtracker.email.resend-api-key", "re_live_example")
                 .withProperty("spring.datasource.url", "jdbc:postgresql://db.example.com:5432/jobtracker")
                 .withProperty("spring.datasource.username", "jobtracker")
-                .withProperty("spring.datasource.password", "secret");
+                .withProperty("spring.datasource.password", "secret")
+                .withProperty("jobtracker.contact-email", "help@example.com");
         environment.setActiveProfiles("prod");
         return environment;
     }

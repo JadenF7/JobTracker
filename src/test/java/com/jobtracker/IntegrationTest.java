@@ -18,7 +18,9 @@ import java.lang.annotation.Target;
         "JOBTRACKER_BASE_URL=http://localhost:8080",
         "JOBTRACKER_EMAIL_FROM=JobTracker <test@example.com>",
         "GOOGLE_CLIENT_ID=test-client-id",
-        "GOOGLE_CLIENT_SECRET=test-client-secret"
+        "GOOGLE_CLIENT_SECRET=test-client-secret",
+        "JOBTRACKER_CONTACT_EMAIL=help@example.com",
+        "jobtracker.monitoring.heartbeat-url="
 })
 @Import(TestcontainersConfiguration.class)
 public @interface IntegrationTest {

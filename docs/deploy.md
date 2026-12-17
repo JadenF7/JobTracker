@@ -55,6 +55,8 @@ Do these in order. Each step needs something from the one before.
    `render.yaml`, creates the database and the web service, and asks for the values marked `sync: false`:
    - `JOBTRACKER_BASE_URL`, `JOBTRACKER_EMAIL_FROM`, `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
    - `JOBTRACKER_ALLOWED_EMAILS`: your address and your testers', separated by commas
+   - `JOBTRACKER_CONTACT_EMAIL`: where feedback and privacy requests should go
+   - `JOBTRACKER_HEARTBEAT_URL`: the ping URL from [Monitoring](#monitoring), or leave it empty until then
 
    `DATABASE_URL` comes from the database automatically. Render asks for these values only the first time. Add any new
    secret later under the service's Environment settings.
@@ -152,9 +154,47 @@ WHERE user_id = (SELECT id FROM users WHERE lower(email) = lower('tester@example
 Their account and applications stay, in case you invite them back. To remove everything, delete the row from `users`
 instead; the rest goes with it.
 
+## Monitoring
+
+Two things can go wrong quietly: the app stops, or it keeps serving while syncs stop, so jobs go stale. A dead man's
+switch catches both. The app pings an outside service after every sync that synced any board, and the service emails
+you when the pings stop.
+
+1. Create a free account at [Healthchecks.io](https://healthchecks.io) and add a check named JobTracker sync.
+   Set the period to 30 minutes and the grace time to 30 minutes. A sync takes 3 to 5 minutes and runs 15 minutes
+   after the last one ended, so one ping arrives about every 20 minutes, and you hear about it within an hour of the
+   last good sync.
+2. Copy the check's ping URL, which looks like `https://hc-ping.com/<uuid>`, into `JOBTRACKER_HEARTBEAT_URL` under the
+   service's Environment settings. Saving redeploys the app.
+3. Within half an hour the check turns green. If it doesn't, the log has a line starting `Heartbeat ping`.
+
+The ping carries no data about users or jobs. Treat the URL as a secret anyway: anyone who has it can mark the check
+healthy. The app never writes it to the log, and tests and the local profile ignore `JOBTRACKER_HEARTBEAT_URL`, so a
+local run can't keep the production check green while production is down. To try the ping locally, use a separate
+check and set `JOBTRACKER_LOCAL_HEARTBEAT_URL`.
+
+A board that comes back empty after listing jobs is held back for one run and doesn't count toward the ping. The ping
+only says some boards synced. If one provider breaks while the others work, the check stays green, so look at
+`sync.boards.stale` now and then. It counts boards with no clean sync in 24 hours.
+
+In Render, also turn on email notifications for failed deploys and failed health checks, under the workspace's
+Notifications settings.
+
+To look closer, open the service's Shell in Render:
+
+```bash
+curl -s localhost:8081/actuator/health
+curl -s localhost:8081/actuator/metrics/sync.boards.stale
+```
+
+[configuration.md](configuration.md#health-checks) lists every metric.
+
 ## Opening to everyone
 
 For the public launch in Milestone C:
 
 - Set `JOBTRACKER_INVITE_ONLY=false`. The jobs page becomes public again and anyone with a Google account can sign in.
-- Publish the Google OAuth consent screen, so Google stops limiting sign-in to test users.
+- Publish the Google OAuth consent screen, so Google stops limiting sign-in to test users. The consent screen asks for
+  the home page, privacy policy and terms links: `https://jobtracker.example.com/welcome`, `/privacy` and `/terms`.
+  All three are public even while the app is invite-only.
+- Read the privacy page and terms once more and make sure they still describe what the app does.

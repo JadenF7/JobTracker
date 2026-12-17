@@ -38,6 +38,7 @@ public class IngestionService {
         long start = System.nanoTime();
         int succeeded = 0;
         int failed = 0;
+        int skipped = 0;
         boolean first = true;
 
         for (JobSource source : sources) {
@@ -48,19 +49,21 @@ public class IngestionService {
                 }
                 first = false;
 
-                if (syncCompany(company, source)) {
-                    succeeded++;
-                } else {
-                    failed++;
+                switch (syncCompany(company, source)) {
+                    case SYNCED -> succeeded++;
+                    case SKIPPED -> skipped++;
+                    case FAILED -> failed++;
                 }
             }
         }
-        log.info("Sync run finished: {} companies synced, {} failed in {}s",
-                succeeded, failed, Duration.ofNanos(System.nanoTime() - start).toSeconds());
-        events.publishEvent(new SyncFinished(succeeded, failed));
+        log.info("Sync run finished: {} companies synced, {} skipped, {} failed in {}s",
+                succeeded, skipped, failed, Duration.ofNanos(System.nanoTime() - start).toSeconds());
+        events.publishEvent(new SyncFinished(succeeded, failed, skipped));
     }
 
-    boolean syncCompany(Company company, JobSource source) {
+    enum Outcome { SYNCED, SKIPPED, FAILED }
+
+    Outcome syncCompany(Company company, JobSource source) {
         Instant seenAt = Instant.now();
         long start = System.nanoTime();
         String board = company.getBoardSlug();
@@ -74,26 +77,26 @@ public class IngestionService {
                 companies.updateLastJobCount(company.getId(), 0);
                 log.warn("{} listed 0 jobs (last run: {}); closing nothing until a second empty run",
                         board, company.getLastJobCount());
-                return true;
+                return Outcome.SKIPPED;
             }
 
             JobPostingWriter.WriteResult result = writer.write(company.getId(), jobs, seenAt);
             log.info("Synced {}: {} jobs, {} written, {} closed in {}ms",
                     board, jobs.size(), result.written(), result.closed(), elapsedMillis(start));
-            return true;
+            return Outcome.SYNCED;
 
         } catch (HttpClientErrorException.NotFound e) {
             handleBoardNotFound(company, seenAt);
-            return false;
+            return Outcome.FAILED;
         } catch (RestClientResponseException e) {
             log.warn("Fetch failed for {}: HTTP {}", board, e.getStatusCode().value());
-            return false;
+            return Outcome.FAILED;
         } catch (RestClientException e) {
             log.warn("Fetch failed for {}: {}", board, e.getMessage());
-            return false;
+            return Outcome.FAILED;
         } catch (RuntimeException e) {
             log.error("Sync failed for {}", board, e);
-            return false;
+            return Outcome.FAILED;
         }
     }
 

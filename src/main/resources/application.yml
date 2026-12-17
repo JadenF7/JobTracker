@@ -17,6 +17,10 @@ spring:
             scope: openid,profile,email
 
 jobtracker:
+  contact-email: ${JOBTRACKER_CONTACT_EMAIL:}
+  monitoring:
+    stale-after: 1h
+    heartbeat-url: ${JOBTRACKER_HEARTBEAT_URL:}
   ingestion:
     enabled: true
     interval: 15m
@@ -53,5 +57,6 @@ management:
         include: health,info,metrics
   endpoint:
     health:
+      show-details: always
       probes:
         add-additional-paths: true

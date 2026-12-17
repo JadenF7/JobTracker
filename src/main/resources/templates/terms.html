@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JobTracker · Terms</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+    <style>main { max-width: 42rem; } h2 { font-size: 1.15rem; margin-top: 2rem; } li { margin-bottom: 0.3rem; }</style>
+</head>
+<body>
+<main>
+    <header th:replace="~{fragments :: header}"></header>
+    <h1>Terms</h1>
+    <p class="muted">Last updated December 16, 2026</p>
+    <p>By using JobTracker you agree to these terms. They are short because the service is small.</p>
+
+    <h2>Where the jobs come from</h2>
+    <p>Job listings are read from the public job boards that companies publish on
+        <a href="https://www.greenhouse.com" rel="noopener noreferrer">Greenhouse</a>,
+        <a href="https://www.lever.co" rel="noopener noreferrer">Lever</a> and
+        <a href="https://www.ashbyhq.com" rel="noopener noreferrer">Ashby</a>. The listings belong to the companies
+        that posted them. Every job links to its original posting, and you apply there, not through JobTracker.
+        JobTracker isn't affiliated with these companies or job boards.</p>
+
+    <h2>How current and accurate it is</h2>
+    <ul>
+        <li>Job boards are checked about every 20 minutes. A job can close or change between checks, so the original
+            posting is always the final word.</li>
+        <li>"Posted" means the job board gave a date. "Added" means JobTracker only knows when it first saw the
+            job.</li>
+        <li>Role, level and location labels are worked out automatically from job titles and location text. They are
+            usually right but sometimes wrong, so a filter can miss a job or include one it shouldn't.</li>
+    </ul>
+
+    <h2>Using JobTracker</h2>
+    <ul>
+        <li>Use it for your own job search. Don't use it to scrape, resell or flood it with automated requests.</li>
+        <li>You're responsible for what you put in notes and for the links you add.</li>
+        <li>Access may be limited, for example to invited testers, and accounts that misuse the service can be
+            removed.</li>
+    </ul>
+
+    <h2>No guarantees</h2>
+    <p>JobTracker is provided as it is, free, without any warranty. It can be down, miss jobs or send alerts late, and
+        it may change or shut down. If it shuts down, you'll be told by email first where possible, with time to note
+        down your applications.</p>
+
+    <h2>Your data</h2>
+    <p>See the <a th:href="@{/privacy}">privacy page</a>. You can delete your account and everything in it at any
+        time.</p>
+
+    <p th:if="${contactEmail != null}">Questions: <a th:href="|mailto:${contactEmail}|" th:text="${contactEmail}">help@example.com</a>.</p>
+
+    <footer th:replace="~{fragments :: footer}"></footer>
+</main>
+</body>
+</html>
