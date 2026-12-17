@@ -133,3 +133,17 @@ document.addEventListener('submit', (event) => {
         track(form);
     }
 });
+
+const filterPanel = document.querySelector('.filter-panel');
+if (filterPanel) {
+    const narrow = window.matchMedia('(max-width: 40rem)');
+    let openOnPhone = false;
+    filterPanel.addEventListener('toggle', () => {
+        if (narrow.matches) {
+            openOnPhone = filterPanel.open;
+        }
+    });
+    const fit = () => { filterPanel.open = narrow.matches ? openOnPhone : true; };
+    fit();
+    narrow.addEventListener('change', fit);
+}
