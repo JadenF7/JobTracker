@@ -56,6 +56,17 @@ class AlertSubscription {
     @Column(nullable = false)
     private boolean remoteOnly;
 
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false, columnDefinition = "text[]")
+    private String[] countries;
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(nullable = false, columnDefinition = "text[]")
+    private String[] usStates;
+
+    @Column(nullable = false)
+    private boolean includeNationwideRemote;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AlertFrequency frequency;
@@ -86,6 +97,9 @@ class AlertSubscription {
         keywords = search.keywords().toArray(String[]::new);
         locations = search.locations().toArray(String[]::new);
         remoteOnly = search.remoteOnly();
+        countries = search.countries().toArray(String[]::new);
+        usStates = search.usStates().toArray(String[]::new);
+        includeNationwideRemote = search.includeNationwideRemote();
         frequency = search.frequency();
     }
 
@@ -97,7 +111,15 @@ class AlertSubscription {
                 List.of(keywords),
                 List.of(locations),
                 remoteOnly,
-                frequency);
+                frequency).withPlaces(List.of(countries), List.of(usStates), includeNationwideRemote);
+    }
+
+    Long getUserId() {
+        return userId;
+    }
+
+    Instant getCreatedAt() {
+        return createdAt;
     }
 
     Long getId() {

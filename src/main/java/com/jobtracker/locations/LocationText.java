@@ -5,6 +5,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 final class LocationText {
@@ -19,7 +21,11 @@ final class LocationText {
 
     record Reading(List<Place> places, List<String> unplaced, boolean remote, boolean hybrid, boolean onSite,
                    boolean worldwide, boolean restricted, boolean namesRegion, boolean namesCountry,
-                   boolean remoteAcrossCountry) {
+                   Set<String> remoteCountries) {
+
+        boolean remoteAcrossCountry() {
+            return !remoteCountries.isEmpty();
+        }
     }
 
     private static final Pattern PLACE_SPLIT = Pattern.compile(
@@ -44,17 +50,19 @@ final class LocationText {
 
     static Reading read(String location, String countryHint) {
         if (location == null || location.isBlank()) {
-            return new Reading(List.of(), List.of(), false, false, false, false, false, false, false, false);
+            return new Reading(List.of(), List.of(), false, false, false, false, false, false, false, Set.of());
         }
         List<Place> places = new ArrayList<>();
         List<String> unplaced = new ArrayList<>();
         boolean remote = false, hybrid = false, onSite = false, worldwide = false, region = false, country = false;
-        boolean acrossCountry = false;
+        Set<String> remoteCountries = new TreeSet<>();
         for (String segment : PLACE_SPLIT.split(location.strip())) {
             List<Token> tokens = tokens(segment, countryHint);
-            acrossCountry |= tokens.stream().anyMatch(t -> t.tag() == Tag.REMOTE)
+            if (tokens.stream().anyMatch(t -> t.tag() == Tag.REMOTE)
                     && tokens.stream().anyMatch(t -> t.tag() == Tag.COUNTRY)
-                    && tokens.stream().allMatch(t -> t.tag() == Tag.REMOTE || t.tag() == Tag.COUNTRY);
+                    && tokens.stream().allMatch(t -> t.tag() == Tag.REMOTE || t.tag() == Tag.COUNTRY)) {
+                tokens.stream().filter(t -> t.tag() == Tag.COUNTRY).map(Token::country).forEach(remoteCountries::add);
+            }
             for (Token token : tokens) {
                 switch (token.tag()) {
                     case REMOTE -> remote = true;
@@ -73,7 +81,7 @@ final class LocationText {
             }
         }
         return new Reading(places, unplaced, remote, hybrid, onSite, worldwide,
-                RESTRICTED.matcher(location).find(), region, country, acrossCountry);
+                RESTRICTED.matcher(location).find(), region, country, Set.copyOf(remoteCountries));
     }
 
     private static Optional<Place> place(List<Token> tokens, String raw) {

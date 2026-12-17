@@ -98,6 +98,33 @@ class AlertControllerTest {
     }
 
     @Test
+    void editingKeepsTheSearchsPlacesAndListsThem() throws Exception {
+        long id = alerts.create(ada, search(RoleFamily.SOFTWARE).withPlaces(List.of("CA"), List.of("TX"), false));
+
+        String html = page(get("/alerts/{id}/edit", id).with(asAda()));
+        assertThat(html).contains("name=\"country\" value=\"CA\"", "name=\"state\" value=\"TX\"",
+                "name=\"excludeNationwide\" value=\"true\"");
+        mvc.perform(post("/alerts/{id}", id).with(asAda()).with(csrf()).param("role", "DATA")
+                        .param("country", "CA").param("state", "TX").param("excludeNationwide", "true"))
+                .andExpect(redirectedUrl("/alerts"));
+
+        SavedSearch saved = alerts.get(ada, id);
+        assertThat(saved.countries()).containsExactly("CA");
+        assertThat(saved.usStates()).containsExactly("TX");
+        assertThat(saved.includeNationwideRemote()).isFalse();
+        assertThat(page(get("/alerts").with(asAda()))).contains("In Canada or the US (Texas)")
+                .doesNotContain("including remote jobs");
+    }
+
+    @Test
+    void anUnknownStateIsShownAsAFormError() throws Exception {
+        mvc.perform(post("/alerts").with(asAda()).with(csrf()).param("role", "SOFTWARE").param("state", "ZZ"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(alerts.list(ada)).isEmpty();
+    }
+
+    @Test
     void deletingRemovesTheSearch() throws Exception {
         long id = alerts.create(ada, search(RoleFamily.SOFTWARE));
 

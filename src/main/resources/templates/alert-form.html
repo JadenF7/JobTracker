@@ -53,6 +53,9 @@
             <input id="locations" type="text" name="locations" th:value="${form.locations()}" placeholder="New York, Seattle">
             <p class="hint" th:text="|Comma-separated, up to ${maxTerms}. Leave empty for anywhere.|">Comma-separated.</p>
         </div>
+        <input type="hidden" name="country" th:each="country : ${form.countries()}" th:value="${country}">
+        <input type="hidden" name="state" th:each="state : ${form.states()}" th:value="${state}">
+        <input type="hidden" name="excludeNationwide" value="true" th:if="${form.excludeNationwide()}">
         <label>
             <input type="checkbox" name="remote" value="true" th:checked="${form.remote()}">
             Remote only

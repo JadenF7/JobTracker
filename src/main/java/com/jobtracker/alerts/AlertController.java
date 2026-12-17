@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 @Controller
@@ -42,7 +43,8 @@ class AlertController {
                    SignedInUser user, Model model) {
         SearchForm form = roles == null && levels == null && !excludeUnstated && !remote
                 ? SearchForm.blank()
-                : new SearchForm(shownRoles(roles), statedLevels(levels), excludeUnstated, "", "", remote, null);
+                : new SearchForm(shownRoles(roles), statedLevels(levels), excludeUnstated, "", "", remote, null,
+                        null, null, false);
         return form(model, form, "/alerts", null);
     }
 
@@ -54,8 +56,12 @@ class AlertController {
                   @RequestParam(required = false) String locations,
                   @RequestParam(defaultValue = "false") boolean remote,
                   @RequestParam(required = false) AlertFrequency frequency,
+                  @RequestParam(name = "country", required = false) List<String> countries,
+                  @RequestParam(name = "state", required = false) List<String> states,
+                  @RequestParam(defaultValue = "false") boolean excludeNationwide,
                   SignedInUser user, Model model, HttpServletResponse response) {
-        SearchForm form = new SearchForm(roles, levels, excludeUnstated, keywords, locations, remote, frequency);
+        SearchForm form = new SearchForm(roles, levels, excludeUnstated, keywords, locations, remote, frequency,
+                countries, states, excludeNationwide);
         try {
             alerts.create(user.id(), form.toSavedSearch());
             return "redirect:/alerts";
@@ -79,8 +85,12 @@ class AlertController {
                   @RequestParam(required = false) String locations,
                   @RequestParam(defaultValue = "false") boolean remote,
                   @RequestParam(required = false) AlertFrequency frequency,
+                  @RequestParam(name = "country", required = false) List<String> countries,
+                  @RequestParam(name = "state", required = false) List<String> states,
+                  @RequestParam(defaultValue = "false") boolean excludeNationwide,
                   SignedInUser user, Model model, HttpServletResponse response) {
-        SearchForm form = new SearchForm(roles, levels, excludeUnstated, keywords, locations, remote, frequency);
+        SearchForm form = new SearchForm(roles, levels, excludeUnstated, keywords, locations, remote, frequency,
+                countries, states, excludeNationwide);
         alerts.get(user.id(), id);
         try {
             alerts.update(user.id(), id, form.toSavedSearch());

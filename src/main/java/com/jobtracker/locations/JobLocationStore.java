@@ -40,7 +40,8 @@ public class JobLocationStore {
         }
         jdbc.batchUpdate("""
                         UPDATE job_postings
-                        SET workplace_type = ?, remote_scope = ?, location_fingerprint = ?, location_version = ?
+                        SET workplace_type = ?, remote_scope = ?, location_fingerprint = ?, location_version = ?,
+                            remote_countries = ?
                         WHERE id = ?""",
                 changes, 500, (statement, change) -> {
                     LocationResolution resolution = change.resolution();
@@ -52,7 +53,9 @@ public class JobLocationStore {
                     }
                     statement.setString(3, resolution.fingerprint());
                     statement.setInt(4, LocationResolver.VERSION);
-                    statement.setLong(5, change.postingId());
+                    statement.setArray(5, statement.getConnection().createArrayOf("text",
+                            resolution.remoteCountries().toArray()));
+                    statement.setLong(6, change.postingId());
                 });
         writeRows(changes);
     }
@@ -61,11 +64,13 @@ public class JobLocationStore {
         List<Object[]> arguments = changes.stream().map(change -> new Object[]{
                 change.resolution().workplace().name(),
                 change.resolution().remoteScope() == null ? null : change.resolution().remoteScope().name(),
-                change.resolution().fingerprint(), LocationResolver.VERSION, change.postingId(),
+                change.resolution().fingerprint(), LocationResolver.VERSION,
+                change.resolution().remoteCountries().toArray(String[]::new), change.postingId(),
                 LocationResolver.VERSION}).toList();
         int[] updated = jdbc.batchUpdate("""
                 UPDATE job_postings
-                SET workplace_type = ?, remote_scope = ?, location_fingerprint = ?, location_version = ?
+                SET workplace_type = ?, remote_scope = ?, location_fingerprint = ?, location_version = ?,
+                    remote_countries = ?
                 WHERE id = ? AND location_version < ?""", arguments);
         List<Change> applied = new ArrayList<>();
         for (int i = 0; i < changes.size(); i++) {

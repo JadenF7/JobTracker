@@ -8,7 +8,6 @@ import com.jobtracker.labels.Seniority;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 record NamedSearch(String name, SavedSearch search) {
@@ -34,24 +33,6 @@ record NamedSearch(String name, SavedSearch search) {
     }
 
     boolean matches(PostingRow posting, Labels labels) {
-        if (labels.roleFamily() == RoleFamily.OTHER || !search.roles().contains(labels.roleFamily())) {
-            return false;
-        }
-        Seniority level = labels.seniority();
-        boolean levelMatches = search.levels().contains(level)
-                || (search.levels().isEmpty() && level != Seniority.NOT_STATED)
-                || (search.includeUnstatedLevel() && level == Seniority.NOT_STATED);
-        return levelMatches
-                && containsAny(posting.title(), search.keywords())
-                && containsAny(posting.location(), search.locations())
-                && (!search.remoteOnly() || posting.remote());
-    }
-
-    private static boolean containsAny(String text, List<String> terms) {
-        if (terms.isEmpty()) {
-            return true;
-        }
-        String haystack = text == null ? "" : text.toLowerCase(Locale.ROOT);
-        return terms.stream().anyMatch(term -> haystack.contains(term.toLowerCase(Locale.ROOT)));
+        return search.criteria().matches(posting.candidate(labels));
     }
 }

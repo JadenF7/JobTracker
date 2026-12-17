@@ -13,7 +13,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import com.jobtracker.search.SearchCandidate;
+
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -34,10 +38,25 @@ final class PostingSource {
     }
 
     static List<PostingRow> activePostings(Connection connection) throws SQLException {
+        Map<Long, List<SearchCandidate.Place>> places = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT l.job_posting_id, l.country_code, l.region_code, l.city
+                FROM job_posting_locations l JOIN job_postings p ON p.id = l.job_posting_id
+                WHERE p.active
+                ORDER BY l.job_posting_id, l.position""")) {
+            statement.setFetchSize(2_000);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    places.computeIfAbsent(rs.getLong(1), id -> new ArrayList<>())
+                            .add(new SearchCandidate.Place(rs.getString(2), rs.getString(3), rs.getString(4)));
+                }
+            }
+        }
         List<PostingRow> rows = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT p.id, c.name, p.title, p.location, p.remote, p.first_seen_at,
-                       p.role_family, p.seniority, p.classifier_version
+                       p.role_family, p.seniority, p.classifier_version, p.remote_scope,
+                       p.remote_countries
                 FROM job_postings p
                 JOIN companies c ON c.id = p.company_id
                 WHERE p.active
@@ -51,7 +70,9 @@ final class PostingSource {
                             firstSeen == null ? null : firstSeen.toInstant(),
                             new Labels(RoleFamily.valueOf(rs.getString("role_family")),
                                     Seniority.valueOf(rs.getString("seniority"))),
-                            rs.getInt("classifier_version")));
+                            rs.getInt("classifier_version"), places.getOrDefault(rs.getLong("id"), List.of()),
+                            rs.getString("remote_scope"),
+                            Set.copyOf(strings(rs.getArray("remote_countries")))));
                 }
             }
         }
@@ -61,7 +82,8 @@ final class PostingSource {
     static List<NamedSearch> savedSearches(Connection connection) throws SQLException {
         List<NamedSearch> searches = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT id, role_families, seniorities, include_unstated_level, keywords, locations, remote_only
+                SELECT id, role_families, seniorities, include_unstated_level, keywords, locations, remote_only,
+                       countries, us_states, include_nationwide_remote
                 FROM alert_subscriptions
                 ORDER BY id""");
              ResultSet rs = statement.executeQuery()) {
@@ -73,7 +95,8 @@ final class PostingSource {
                         strings(rs.getArray("keywords")),
                         strings(rs.getArray("locations")),
                         rs.getBoolean("remote_only"),
-                        AlertFrequency.INSTANT);
+                        AlertFrequency.INSTANT).withPlaces(strings(rs.getArray("countries")),
+                        strings(rs.getArray("us_states")), rs.getBoolean("include_nationwide_remote"));
                 searches.add(new NamedSearch("Saved search " + rs.getLong("id"), search));
             }
         }

@@ -1,5 +1,6 @@
 package com.jobtracker.locations;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +37,8 @@ final class Places {
             Map.entry("washington d.c.", "DC"), Map.entry("d.c.", "DC"));
 
     private static final Set<String> STATE_CODES = Set.copyOf(STATE_NAMES.values());
+
+    private static final Map<String, String> STATE_DISPLAY = stateDisplayNames();
 
     private static final Set<String> ISO_CODES = Set.of(Locale.getISOCountries());
 
@@ -76,6 +79,24 @@ final class Places {
 
     static Optional<String> stateName(String token) {
         return Optional.ofNullable(STATE_NAMES.get(key(token)));
+    }
+
+    static Optional<String> stateDisplayName(String code) {
+        return Optional.ofNullable(STATE_DISPLAY.get(code));
+    }
+
+    private static Map<String, String> stateDisplayNames() {
+        Map<String, String> names = new HashMap<>();
+        STATE_NAMES.forEach((name, code) -> {
+            if (!code.equals("DC")) {
+                names.merge(code, name, (a, b) -> a.length() >= b.length() ? a : b);
+            }
+        });
+        names.replaceAll((code, name) -> Arrays.stream(name.split(" "))
+                .map(word -> Character.toUpperCase(word.charAt(0)) + word.substring(1))
+                .collect(java.util.stream.Collectors.joining(" ")));
+        names.put("DC", "Washington, D.C.");
+        return Map.copyOf(names);
     }
 
     static Optional<String> stateCode(String token) {

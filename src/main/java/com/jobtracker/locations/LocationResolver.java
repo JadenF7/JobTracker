@@ -4,11 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 public final class LocationResolver {
 
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     private LocationResolver() {
     }
@@ -21,7 +22,11 @@ public final class LocationResolver {
         List<ResolvedLocation> locations = data.trusted() ? trusted(data, fromText) : untrusted(data, fromText);
         WorkplaceType workplace = workplace(data, text);
         RemoteScope scope = workplace == WorkplaceType.REMOTE ? scope(text, fromText, locations) : null;
-        return new LocationResolution(simplest(locations), workplace, scope, text.unplaced());
+        Set<String> remoteCountries = scope != RemoteScope.NATIONWIDE ? Set.of()
+                : text.remoteAcrossCountry() ? text.remoteCountries()
+                : fromText.stream().map(ResolvedLocation::countryCode).collect(Collectors.toSet());
+        return new LocationResolution(simplest(locations), workplace, scope, new TreeSet<>(remoteCountries),
+                text.unplaced());
     }
 
     private static List<ResolvedLocation> trusted(ProviderData data, List<ResolvedLocation> fromText) {

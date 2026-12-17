@@ -1,10 +1,17 @@
 package com.jobtracker.jobs;
 
+import com.jobtracker.labels.RoleFamily;
+import com.jobtracker.labels.Seniority;
+import com.jobtracker.search.SearchSql;
 import org.springframework.data.domain.Limit;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -14,22 +21,50 @@ public class JobSearch {
 
     private final JobPostingRepository postings;
     private final CompanyRepository companies;
+    private final JdbcClient jdbc;
 
-    JobSearch(JobPostingRepository postings, CompanyRepository companies) {
+    JobSearch(JobPostingRepository postings, CompanyRepository companies, JdbcClient jdbc) {
         this.postings = postings;
         this.companies = companies;
+        this.jdbc = jdbc;
     }
 
     public JobPage search(JobFilter filter, JobCursor after) {
+        SearchSql.Condition condition = SearchSql.where(filter.criteria());
+        Map<String, Object> params = new LinkedHashMap<>(condition.params());
         Instant postedSince = filter.postedSince(Instant.now());
-        List<JobListItem> rows = postings.search(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(),
-                postedSince, after == null ? null : after.sortedAt(), after == null ? 0 : after.id(),
-                Limit.of(PAGE_SIZE + 1));
+        String where = condition.sql();
+        if (postedSince != null) {
+            where += "\n  AND coalesce(p.posted_at, p.first_seen_at) >= :postedSince";
+            params.put("postedSince", Timestamp.from(postedSince));
+        }
+        String page = where;
+        if (after != null) {
+            page += """
+
+                      AND (coalesce(p.posted_at, p.first_seen_at) < :afterAt
+                           OR (coalesce(p.posted_at, p.first_seen_at) = :afterAt AND p.id < :afterId))""";
+        }
+        List<JobListItem> rows = jdbc.sql("""
+                        SELECT p.id, p.title, c.name, p.location, p.remote, p.url,
+                               coalesce(p.posted_at, p.first_seen_at) AS sorted_at, p.role_family, p.seniority
+                        FROM job_postings p JOIN companies c ON c.id = p.company_id
+                        WHERE %s
+                        ORDER BY coalesce(p.posted_at, p.first_seen_at) DESC, p.id DESC
+                        LIMIT %d""".formatted(page, PAGE_SIZE + 1))
+                .params(params)
+                .param("afterAt", after == null ? null : Timestamp.from(after.sortedAt()))
+                .param("afterId", after == null ? 0 : after.id())
+                .query((rs, n) -> new JobListItem(rs.getLong("id"), rs.getString("title"), rs.getString("name"),
+                        rs.getString("location"), rs.getBoolean("remote"), rs.getString("url"),
+                        rs.getTimestamp("sorted_at").toInstant(), RoleFamily.valueOf(rs.getString("role_family")),
+                        Seniority.valueOf(rs.getString("seniority"))))
+                .list();
         boolean more = rows.size() > PAGE_SIZE;
-        List<JobListItem> page = more ? rows.subList(0, PAGE_SIZE) : rows;
-        long total = postings.countMatching(filter.rolesToShow(), filter.levelsToShow(), filter.remoteOnly(),
-                postedSince);
-        return new JobPage(page, total, more ? JobCursor.after(page.getLast()) : null, after != null);
+        List<JobListItem> shown = more ? rows.subList(0, PAGE_SIZE) : rows;
+        long total = jdbc.sql("SELECT count(*) FROM job_postings p WHERE " + where)
+                .params(params).query(Long.class).single();
+        return new JobPage(shown, total, more ? JobCursor.after(shown.getLast()) : null, after != null);
     }
 
     public Optional<JobListItem> find(long id) {
