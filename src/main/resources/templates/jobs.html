@@ -25,6 +25,28 @@
         td form { display: inline; margin: 0; }
         .results { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; }
         .load-more { display: block; width: fit-content; margin: 1.5rem auto; }
+        .filter-panel { margin-bottom: 1rem; }
+        .filter-panel > summary { cursor: pointer; font-weight: 600; padding: 0.5rem 0; }
+        @media (min-width: 40.01rem) {
+            .filter-panel > summary { display: none; }
+        }
+        @media (max-width: 40rem) {
+            .filter-panel > summary { border: 1px solid #999; border-radius: 0.25rem; padding: 0.6rem 0.75rem; }
+            form.filters { flex-direction: column; gap: 0.75rem; margin-top: 0.75rem; }
+            select[multiple] { width: 100%; }
+            .field.keywords input { max-width: none; }
+            fieldset label { display: inline-flex; min-height: 2.5rem; align-items: center; }
+            .chip { padding: 0.35rem 0.75rem; }
+            #jobs, #jobs tbody { display: block; }
+            #jobs tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem;
+                       padding: 0.75rem 0; border-bottom: 1px solid #ddd; }
+            #jobs td { padding: 0; border: none; }
+            #jobs .title, #jobs .company, #jobs .location { flex-basis: 100%; }
+            #jobs .title { font-weight: 600; font-size: 1.05rem; }
+            #jobs .role, #jobs .level, #jobs .date { font-size: 0.9rem; color: #555; }
+            #jobs .role::after, #jobs .level::after { content: " ·"; }
+            #jobs .track { margin-left: auto; }
+        }
     </style>
 </head>
 <body>
@@ -36,6 +58,8 @@
         <a th:href="@{/?level=ENTRY&amp;level=INTERN&amp;excludeUnstated=true&amp;postedWithin=7}">Early career, posted this week</a>
     </nav>
 
+    <details class="filter-panel" open>
+    <summary th:text="${chips.isEmpty()} ? 'Filters' : |Filters (${chips.size()})|">Filters (3)</summary>
     <form method="get" th:action="@{/}" class="filters">
         <th:block th:replace="~{search-fields :: fields(${fields}, ${choices}, 'Role')}"></th:block>
         <div class="field">
@@ -55,6 +79,7 @@
             <button type="submit">Show jobs</button>
         </div>
     </form>
+    </details>
 
     <div class="chips" th:unless="${chips.isEmpty()}" aria-label="Active filters">
         <a th:each="chip : ${chips}" class="chip" th:href="${chip.removeUrl()}"
@@ -74,31 +99,31 @@
         <span th:if="${page.continued()}" class="muted">Showing older jobs · <a th:href="${newestUrl}">Back to the newest</a></span>
     </p>
 
-    <table id="jobs" th:unless="${jobs.isEmpty()}" th:attr="data-hide-tracked=${filter.hideTracked()} ? 'true' : null">
-        <thead>
-        <tr>
-            <th>Title</th>
-            <th>Company</th>
-            <th>Location</th>
-            <th>Role</th>
-            <th>Level</th>
-            <th>Date</th>
-            <th th:if="${signedInName != null}"></th>
+    <table id="jobs" class="cards" role="table" th:unless="${jobs.isEmpty()}" th:attr="data-hide-tracked=${filter.hideTracked()} ? 'true' : null">
+        <thead role="rowgroup">
+        <tr role="row">
+            <th scope="col" role="columnheader">Title</th>
+            <th scope="col" role="columnheader">Company</th>
+            <th scope="col" role="columnheader">Location</th>
+            <th scope="col" role="columnheader">Role</th>
+            <th scope="col" role="columnheader">Level</th>
+            <th scope="col" role="columnheader">Date</th>
+            <th scope="col" role="columnheader" th:if="${signedInName != null}"><span class="visually-hidden">Track</span></th>
         </tr>
         </thead>
-        <tbody>
-        <tr th:each="job : ${jobs}" th:data-job-id="${job.id}">
-            <td><a th:href="${job.url}" th:text="${job.title}" target="_blank" rel="noopener noreferrer">Software Engineer</a></td>
-            <td th:text="${job.companyName}">Acme</td>
-            <td>
+        <tbody role="rowgroup">
+        <tr role="row" th:each="job : ${jobs}" th:data-job-id="${job.id}">
+            <td role="cell" class="title"><a th:href="${job.url}" th:text="${job.title}" target="_blank" rel="noopener noreferrer">Software Engineer</a></td>
+            <td role="cell" class="company" th:text="${job.companyName}">Acme</td>
+            <td role="cell" class="location">
                 <span th:text="${job.location}" th:unless="${job.location == null}">San Francisco, CA</span>
                 <span class="muted" th:if="${job.location == null}">Not listed</span>
                 <span class="tag" th:if="${job.workplaceLabel() != null}" th:text="${job.workplaceLabel()}">Remote</span>
             </td>
-            <td th:text="${job.roleFamily.label()}">Software</td>
-            <td th:text="${job.seniority.label()}" th:classappend="${job.seniority.name() == 'NOT_STATED'} ? 'muted'">Entry</td>
-            <td th:text="${job.dateLabel()}" th:title="${job.postedAt}">Posted 5 min ago</td>
-            <td th:if="${signedInName != null}">
+            <td role="cell" class="role" th:text="${job.roleFamily.label()}">Software</td>
+            <td role="cell" class="level" th:text="${job.seniority.label()}" th:classappend="${job.seniority.name() == 'NOT_STATED'} ? 'muted'">Entry</td>
+            <td role="cell" class="date" th:text="${job.dateLabel()}" th:title="${job.postedAt}">Posted 5 min ago</td>
+            <td role="cell" class="track" th:if="${signedInName != null}">
                 <a th:if="${trackedApplications.containsKey(job.id)}"
                    th:href="@{/applications/{id}(id=${trackedApplications.get(job.id)})}">Tracked</a>
                 <form th:unless="${trackedApplications.containsKey(job.id)}" method="post" th:action="@{/applications/track}" data-track>

@@ -5,6 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>JobTracker · My applications</title>
     <style th:replace="~{fragments :: base-styles}"></style>
+    <style>
+        .statuses { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 0; padding: 0; list-style: none; }
+        .statuses a { display: inline-block; border: 1px solid #999; border-radius: 1rem; padding: 0.2rem 0.75rem;
+                      text-decoration: none; color: inherit; }
+        .statuses a[aria-current] { background: #222; border-color: #222; color: #fff; }
+        form.search { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+        form.search input { padding: 0.35rem; min-width: 16rem; }
+        @media (max-width: 40rem) {
+            form.search input { flex: 1; min-width: 0; }
+            .statuses a { padding: 0.45rem 0.85rem; }
+            #applications, #applications tbody { display: block; }
+            #applications tr { display: flex; flex-wrap: wrap; gap: 0.15rem 0.75rem; padding: 0.75rem 0;
+                               border-bottom: 1px solid #ddd; }
+            #applications td { padding: 0; border: none; }
+            #applications .title { flex-basis: 100%; order: -2; font-weight: 600; }
+            #applications .company { flex-basis: 100%; order: -1; }
+            #applications .applied, #applications .tracked { font-size: 0.9rem; color: #555; }
+        }
+    </style>
 </head>
 <body>
 <main>
@@ -12,33 +31,55 @@
     <h1>My applications</h1>
     <p><a th:href="@{/applications/new}">Add a job by link</a></p>
 
-    <p th:if="${applications.isEmpty()}">
+    <p th:if="${total == 0}">
         No applications yet. Press <strong>Track</strong> on a job on the <a th:href="@{/}">jobs page</a>, or add one by link.
     </p>
 
-    <table th:unless="${applications.isEmpty()}">
-        <thead>
-        <tr>
-            <th>Company</th>
-            <th>Title</th>
-            <th>Status</th>
-            <th>Applied</th>
-            <th>Tracked</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="app : ${applications}">
-            <td th:text="${app.company}">Acme</td>
-            <td><a th:href="@{/applications/{id}(id=${app.id})}" th:text="${app.title}">Backend Engineer</a></td>
-            <td th:text="${app.status.label()}">Applied</td>
-            <td>
-                <span th:if="${app.appliedAt != null}" th:text="${app.appliedOn()}">Dec 12, 2026</span>
-                <span class="muted" th:if="${app.appliedAt == null}">Not yet</span>
-            </td>
-            <td th:text="${app.trackedOn()}">Dec 10, 2026</td>
-        </tr>
-        </tbody>
-    </table>
+    <th:block th:unless="${total == 0}">
+        <form class="search" method="get" th:action="@{/applications}" role="search">
+            <label for="search">Search</label>
+            <input id="search" name="search" type="search" th:value="${view.search()}" maxlength="200"
+                   placeholder="Company or title">
+            <input th:if="${view.status() != null}" type="hidden" name="status" th:value="${view.status().name()}">
+            <button type="submit">Search</button>
+            <a th:if="${view.filtered()}" th:href="@{/applications}">Clear</a>
+        </form>
+
+        <ul class="statuses" aria-label="Filter by status">
+            <li th:each="tab : ${tabs}" th:if="${tab.count() > 0 or tab.current() or tab.label() == 'All'}">
+                <a th:href="${tab.url()}" th:attr="aria-current=${tab.current()} ? 'page' : null"
+                   th:text="|${tab.label()} (${tab.count()})|">Applied (4)</a>
+            </li>
+        </ul>
+
+        <p th:if="${applications.isEmpty()}">No applications match.
+            <a th:href="@{/applications}">Show all applications</a></p>
+
+        <table id="applications" class="cards" role="table" th:unless="${applications.isEmpty()}">
+            <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Company</th>
+                <th scope="col" role="columnheader">Title</th>
+                <th scope="col" role="columnheader">Status</th>
+                <th scope="col" role="columnheader">Applied</th>
+                <th scope="col" role="columnheader">Tracked</th>
+            </tr>
+            </thead>
+            <tbody role="rowgroup">
+            <tr role="row" th:each="app : ${applications}">
+                <td role="cell" class="company" th:text="${app.company}">Acme</td>
+                <td role="cell" class="title"><a th:href="${view.detailsUrl(app.id)}" th:text="${app.title}">Backend Engineer</a></td>
+                <td role="cell" class="status" th:text="${app.status.label()}">Applied</td>
+                <td role="cell" class="applied">
+                    <span class="card-label">Applied: </span>
+                    <span th:if="${app.appliedAt != null}" th:text="${app.appliedOn()}">Dec 12, 2026</span>
+                    <span class="muted" th:if="${app.appliedAt == null}">Not yet</span>
+                </td>
+                <td role="cell" class="tracked"><span class="card-label">Tracked: </span><span th:text="${app.trackedOn()}">Dec 10, 2026</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
 </main>
 </body>
 </html>

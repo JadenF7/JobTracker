@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|JobTracker · ${status == 404 ? 'Page not found' : (status >= 500 ? 'Something went wrong' : 'Can''t open this page')}|">JobTracker · Page not found</title>
+    <style th:replace="~{fragments :: base-styles}"></style>
+</head>
+<body>
+<main th:with="notFound=${status == 404}, badLink=${status == 400}, refused=${status == 403},
+               tooMany=${status == 429}, broken=${status >= 500}">
+    <header th:replace="~{fragments :: header}"></header>
+
+    <th:block th:if="${notFound}">
+        <h1>We couldn't find that page</h1>
+        <p>The link may be wrong, or what it pointed to was removed.</p>
+    </th:block>
+    <th:block th:if="${badLink}">
+        <h1>We couldn't process that request</h1>
+        <p>A link or form had a value JobTracker doesn't accept. Check what you entered, or go back and try again.</p>
+    </th:block>
+    <th:block th:if="${refused}">
+        <h1>That wasn't allowed</h1>
+        <p>The page may have been open too long, so its form expired. Go back, reload the page and try again.</p>
+    </th:block>
+    <th:block th:if="${tooMany}">
+        <h1>Too many requests</h1>
+        <p>Wait a minute and try again.</p>
+    </th:block>
+    <th:block th:if="${broken}">
+        <h1>Something went wrong on our side</h1>
+        <p>Nothing you did caused this. Try again in a moment, and if it keeps happening, let us know.</p>
+    </th:block>
+    <th:block th:unless="${notFound or badLink or refused or tooMany or broken}">
+        <h1>We can't open this page</h1>
+        <p>Try going back, or start again from the jobs page.</p>
+    </th:block>
+
+    <p>
+        <a th:href="@{/}">Go to the jobs page</a>
+        <th:block th:if="${signedInName != null}"> · <a th:href="@{/applications}">My applications</a></th:block>
+    </p>
+    <p class="muted" th:text="|Error ${status}|">Error 404</p>
+</main>
+</body>
+</html>

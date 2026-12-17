@@ -8,7 +8,7 @@
     <style>
         dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; }
         dt { color: #555; }
-        dd { margin: 0; }
+        dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
         section { margin-top: 2rem; }
         section form { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
         textarea { width: 100%; min-height: 8rem; font: inherit; }
@@ -19,7 +19,7 @@
 <body>
 <main th:with="app=${details.application}">
     <header th:replace="~{fragments :: header}"></header>
-    <p><a th:href="@{/applications}">← My applications</a></p>
+    <p><a th:href="${view.listUrl()}" th:text="${view.filtered()} ? '← Back to my filtered applications' : '← My applications'">← My applications</a></p>
     <h1 th:text="${app.title}">Backend Engineer</h1>
 
     <dl>
@@ -45,6 +45,7 @@
             <select id="status" name="status">
                 <option th:each="status : ${details.otherStatuses()}" th:value="${status.name()}" th:text="${status.label()}">Applied</option>
             </select>
+            <th:block th:replace="~{:: listState}"></th:block>
             <button type="submit">Update status</button>
         </form>
     </section>
@@ -54,6 +55,10 @@
         <form method="post" th:action="@{/applications/{id}/notes(id=${app.id})}">
             <textarea name="notes" th:maxlength="${maxNotesLength}" th:text="${app.notes}"
                       aria-label="Notes" placeholder="Recruiter name, referral, interview dates…"></textarea>
+            <th:block th:fragment="listState">
+                <input th:if="${!view.search().isEmpty()}" type="hidden" name="search" th:value="${view.search()}">
+                <input th:if="${view.status() != null}" type="hidden" name="listStatus" th:value="${view.status().name()}">
+            </th:block>
             <button type="submit">Save notes</button>
         </form>
     </section>

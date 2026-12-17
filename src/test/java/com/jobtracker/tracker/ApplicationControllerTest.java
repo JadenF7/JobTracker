@@ -65,6 +65,100 @@ class ApplicationControllerTest {
     }
 
     @Test
+    void searchMatchesEveryWordAcrossCompanyAndTitle() throws Exception {
+        applications.track(ada, posting("1", "Backend Engineer"));
+        applications.track(ada, posting("2", "Frontend Engineer"));
+        applications.track(ada, posting("3", "Data Analyst"));
+
+        String html = page(get("/applications").param("search", "  acme ENGINEER backend ").with(as("google-ada")));
+
+        assertThat(html).contains("Backend Engineer", "value=\"acme ENGINEER backend\"", ">Clear</a>")
+                .doesNotContain("Frontend Engineer", "Data Analyst");
+    }
+
+    @Test
+    void statusTabsCountTheSearchedApplicationsAndFilterByStatus() throws Exception {
+        long backend = applications.track(ada, posting("1", "Backend Engineer"));
+        long frontend = applications.track(ada, posting("2", "Frontend Engineer"));
+        applications.track(ada, posting("3", "Data Analyst"));
+        applications.changeStatus(ada, backend, ApplicationStatus.APPLIED);
+        applications.changeStatus(ada, frontend, ApplicationStatus.APPLIED);
+        applications.changeStatus(ada, frontend, ApplicationStatus.INTERVIEWING);
+
+        String all = page(get("/applications").with(as("google-ada")));
+        assertThat(all).contains(">All (3)</a>", ">Saved (1)</a>", ">Applied (1)</a>", ">Interviewing (1)</a>")
+                .doesNotContain("Offer (0)");
+
+        String interviewing = page(get("/applications").param("status", "INTERVIEWING").with(as("google-ada")));
+        assertThat(interviewing).contains("Frontend Engineer").doesNotContain("Backend Engineer", "Data Analyst")
+                .containsPattern("href=\"/applications\\?status=INTERVIEWING\"\\s+aria-current=\"page\"");
+
+        String searched = page(get("/applications").param("search", "engineer").param("status", "OFFER")
+                .with(as("google-ada")));
+        assertThat(searched).contains(">All (2)</a>", ">Applied (1)</a>", ">Offer (0)</a>", "No applications match",
+                "href=\"/applications?search=engineer&amp;status=APPLIED\"",
+                "name=\"status\" value=\"OFFER\"");
+    }
+
+    @Test
+    void searchTextWithSymbolsStaysInTheStatusLinks() throws Exception {
+        applications.track(ada, posting("1", "C++ & R&D Engineer"));
+
+        String html = page(get("/applications").param("search", "c++ r&d").with(as("google-ada")));
+
+        assertThat(html).contains("C++ &amp; R&amp;D Engineer",
+                "href=\"/applications?search=c%2B%2B%20r%26d&amp;status=SAVED\"");
+    }
+
+    @Test
+    void openingAnApplicationAndSavingKeepsTheSearchAndStatusForTheWayBack() throws Exception {
+        long id = applications.track(ada, posting("1", "C++ Engineer, {Core}"));
+        applications.changeStatus(ada, id, ApplicationStatus.APPLIED);
+        String list = page(get("/applications").param("search", "c++ {core}").param("status", "APPLIED")
+                .with(as("google-ada")));
+        String details = "/applications/" + id + "?search=c%2B%2B%20%7Bcore%7D&listStatus=APPLIED";
+        assertThat(list).contains("href=\"" + details.replace("&", "&amp;") + "\"");
+
+        String page = page(get(java.net.URI.create(details)).with(as("google-ada")));
+        assertThat(page).contains("href=\"/applications?search=c%2B%2B%20%7Bcore%7D&amp;status=APPLIED\"",
+                        "Back to my filtered applications")
+                .contains("name=\"search\" value=\"c++ {core}\"", "name=\"listStatus\" value=\"APPLIED\"");
+
+        mvc.perform(post("/applications/" + id + "/notes").param("notes", "Call Tuesday")
+                        .param("search", "c++ {core}").param("listStatus", "APPLIED").with(csrf()).with(as("google-ada")))
+                .andExpect(redirectedUrl(details));
+        mvc.perform(post("/applications/" + id + "/status").param("status", "INTERVIEWING")
+                        .param("search", "c++ {core}").param("listStatus", "APPLIED").with(csrf()).with(as("google-ada")))
+                .andExpect(redirectedUrl(details));
+    }
+
+    @Test
+    void withoutFiltersTheDetailsPageLinksBackToTheWholeList() throws Exception {
+        long id = applications.track(ada, posting("1", "Backend Engineer"));
+
+        assertThat(page(get("/applications").with(as("google-ada")))).contains("href=\"/applications/" + id + "\"");
+        assertThat(page(get("/applications/" + id).with(as("google-ada"))))
+                .contains("href=\"/applications\">← My applications</a>").doesNotContain("name=\"listStatus\"");
+        mvc.perform(post("/applications/" + id + "/notes").param("notes", "x").with(csrf()).with(as("google-ada")))
+                .andExpect(redirectedUrl("/applications/" + id));
+    }
+
+    @Test
+    void phoneCardsKeepColumnHeadersAndLabelTheirDates() throws Exception {
+        applications.track(ada, posting("1", "Backend Engineer"));
+
+        assertThat(page(get("/applications").with(as("google-ada"))))
+                .contains("<th scope=\"col\" role=\"columnheader\">Applied</th>", "<span class=\"card-label\">Applied: </span>",
+                        "<span class=\"card-label\">Tracked: </span>");
+    }
+
+    @Test
+    void anUnknownStatusIsABadRequest() throws Exception {
+        mvc.perform(get("/applications").param("status", "HIRED").with(as("google-ada")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void emptyListPointsToTheJobsPage() throws Exception {
         assertThat(page(get("/applications").with(as("google-ada")))).contains("No applications yet");
     }

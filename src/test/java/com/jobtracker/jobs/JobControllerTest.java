@@ -340,7 +340,7 @@ class JobControllerTest {
     }
 
     private static final Pattern TITLE = Pattern.compile("rel=\"noopener noreferrer\">([^<]+)</a>");
-    private static final Pattern DATA_JOB_ID = Pattern.compile("<tr data-job-id=\"\\d+\">");
+    private static final Pattern DATA_JOB_ID = Pattern.compile("<tr [^>]*data-job-id=\"\\d+\"");
     private static final Pattern TRACK_FORM = Pattern.compile("<form[^>]*data-track");
     private static final Pattern NEXT = Pattern.compile("id=\"load-more\"[^>]*href=\"([^\"]+)\"");
 
